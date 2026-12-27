@@ -3,9 +3,12 @@ node_modules/
 .pnp
 .pnp.js
 
-# Production build outputs
+# Production build outputs & deployment archives
 dist/
 build/
+TC-CONSULTANCY-HOSTINGER/
+TC-CONSULTANCY-HOSTINGER.zip
+bun.lock
 
 # Logs
 npm-debug.log*

@@ -1,11 +1,39 @@
 import { ProjectItem, BlogPost } from '../types';
 
+/**
+ * Resolves public asset paths cleanly on both root domains (localhost, Hostinger)
+ * and GitHub Pages subpath deployments (e.g. https://user.github.io/repo-name/).
+ */
+export function withBasePath(rawUrl?: string): string {
+  const url = (rawUrl || '').trim();
+  if (!url) return '';
+  if (
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('data:') ||
+    url.startsWith('blob:') ||
+    url.startsWith('//')
+  ) {
+    return url;
+  }
+  const envBase = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL;
+  const base = (envBase || '/').replace(/\/+$/, '');
+  if (!base || base === '/') {
+    return url.startsWith('/') ? url : `/${url}`;
+  }
+  if (url.startsWith(`${base}/`)) {
+    return url;
+  }
+  const normalized = url.startsWith('/') ? url : `/${url}`;
+  return `${base}${normalized}`;
+}
+
 export const LOCAL_MEDIA = {
-  heroDubai: '/images/hero-dubai-skyline.jpg',
-  heroCleanEnergy: '/images/hero-clean-energy.jpg',
-  projectMarinaTower: '/images/project-marina-tower.jpg',
-  projectCulturalMuseum: '/images/project-cultural-museum.jpg',
-  projectUniversityCampus: '/images/project-university-campus.jpg',
+  heroDubai: withBasePath('/images/hero-dubai-skyline.jpg'),
+  heroCleanEnergy: withBasePath('/images/hero-clean-energy.jpg'),
+  projectMarinaTower: withBasePath('/images/project-marina-tower.jpg'),
+  projectCulturalMuseum: withBasePath('/images/project-cultural-museum.jpg'),
+  projectUniversityCampus: withBasePath('/images/project-university-campus.jpg'),
 } as const;
 
 export const PROJECT_MEDIA_POOL = [
@@ -30,7 +58,7 @@ export function resolveArchitecturalImage(
   const isLegacyUnsplash = url.includes('images.unsplash.com');
 
   if (url && !isLegacyUnsplash) {
-    return url;
+    return withBasePath(url);
   }
 
   const lower = hint.toLowerCase();

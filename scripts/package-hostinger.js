@@ -5,6 +5,11 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+if (process.env.GITHUB_ACTIONS === 'true') {
+  console.log('GitHub Actions environment detected — skipping Hostinger zip packaging.');
+  process.exit(0);
+}
+
 const rootDir = path.resolve(__dirname, '..');
 const distDir = path.join(rootDir, 'dist');
 const hostingerDir = path.join(rootDir, 'TC-CONSULTANCY-HOSTINGER');

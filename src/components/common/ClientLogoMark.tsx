@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ClientPartner } from '../../types';
+import { withBasePath } from '../../utils/mediaAssets';
 
 interface ClientLogoMarkProps {
   client: Pick<ClientPartner, 'name' | 'logoPlaceholder' | 'logoUrl' | 'sector'>;
@@ -19,7 +20,8 @@ export const ClientLogoMark: React.FC<ClientLogoMarkProps> = ({
   const [imgFailed, setImgFailed] = useState(false);
 
   const code = (client.logoPlaceholder || client.name || 'TC').toUpperCase().trim();
-  const hasCustomLogo = Boolean(client.logoUrl && client.logoUrl.trim() && !imgFailed);
+  const resolvedLogoUrl = client.logoUrl ? withBasePath(client.logoUrl) : '';
+  const hasCustomLogo = Boolean(resolvedLogoUrl && !imgFailed);
 
   if (hasCustomLogo) {
     if (variant === 'strip') {
@@ -27,7 +29,7 @@ export const ClientLogoMark: React.FC<ClientLogoMarkProps> = ({
         <div className={`flex items-center gap-3.5 min-w-0 ${className}`}>
           <div className="w-16 h-11 rounded-lg bg-slate-50/80 border border-slate-100 px-2 py-1.5 flex items-center justify-center shrink-0 overflow-hidden">
             <img
-              src={client.logoUrl}
+              src={resolvedLogoUrl}
               alt={`${client.name} logo`}
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
@@ -49,7 +51,7 @@ export const ClientLogoMark: React.FC<ClientLogoMarkProps> = ({
     return (
       <div className={`flex items-center justify-start ${className}`}>
         <img
-          src={client.logoUrl}
+          src={resolvedLogoUrl}
           alt={`${client.name} logo`}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
