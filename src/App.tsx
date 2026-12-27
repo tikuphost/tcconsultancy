@@ -24,12 +24,67 @@ import { ChatFloatingWidget } from './components/chat/ChatFloatingWidget';
 import { QuoteModal } from './components/quote/QuoteModal';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { authApi } from './services/api';
-import { CheckCircle2, AlertTriangle, Info, X, ShieldCheck } from 'lucide-react';
+import { LOCAL_MEDIA, withBasePath } from './utils/mediaAssets';
+import { CheckCircle2, AlertTriangle, Info, ShieldCheck } from 'lucide-react';
+
+const BrandSplashScreen: React.FC<{ logoSrc: string; siteName: string; tagline: string; fadingOut?: boolean }> = ({
+  logoSrc,
+  siteName,
+  tagline,
+  fadingOut = false,
+}) => (
+  <div
+    className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-white via-[#F5F9FE] to-[#E9F2FC] transition-opacity duration-500 ${
+      fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+    }`}
+  >
+    {/* Top twin-swoosh brand accent bar (Charcoal -> Royal Blue) */}
+    <div className="fixed top-0 inset-x-0 h-1 bg-gradient-to-r from-[#111827] via-[#00448C] to-[#0A5DB8]" />
+
+    <div className="bg-white border border-[#00448C]/12 rounded-3xl px-10 py-9 shadow-[0_20px_50px_-16px_rgba(0,68,140,0.14),0_4px_12px_-4px_rgba(17,24,39,0.06)] max-w-sm w-full">
+      <img
+        src={logoSrc}
+        alt={siteName}
+        referrerPolicy="no-referrer"
+        className="h-20 sm:h-22 max-w-[260px] w-auto object-contain mx-auto mb-4"
+      />
+      <div className="font-heading text-xs sm:text-[13px] font-extrabold tracking-[0.18em] uppercase text-[#00448C]">
+        {siteName}
+      </div>
+      <div className="text-[11px] font-semibold tracking-[0.1em] uppercase text-slate-600 mt-1">
+        {tagline}
+      </div>
+
+      {/* Royal Blue & Black Progress Track */}
+      <div className="w-48 h-[3px] rounded-full bg-[#DCE7F5] mx-auto mt-5 mb-3 overflow-hidden relative">
+        <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#111827] via-[#00448C] to-[#0A5DB8] animate-[tcSplashSlide_1.25s_ease-in-out_infinite]" />
+      </div>
+
+      <p className="text-[11.5px] font-medium text-slate-500">
+        Engineering &amp; Commercial Advisory · GCC
+      </p>
+    </div>
+  </div>
+);
 
 const MainLayout: React.FC = () => {
-  const { page, setPage, isAdminMode, setIsAdminMode, toast, homepageSections } = useApp();
+  const { page, setPage, isAdminMode, setIsAdminMode, toast, homepageSections, branding } = useApp();
   const [isRouteNotFound, setIsRouteNotFound] = React.useState(false);
   const [isCheckingRoute, setIsCheckingRoute] = React.useState(true);
+  const [splashState, setSplashState] = React.useState<'visible' | 'fading' | 'hidden'>('visible');
+
+  const splashLogo = withBasePath(branding.siteLogoUrl) || LOCAL_MEDIA.brandLogo;
+  const splashSiteName = branding.siteName || 'TC Consultancy FZC';
+  const splashTagline = branding.siteTagline || 'Engineering & Project Management';
+
+  React.useEffect(() => {
+    const fadeTimer = window.setTimeout(() => setSplashState('fading'), 650);
+    const hideTimer = window.setTimeout(() => setSplashState('hidden'), 1150);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
 
   const renderHomepageSection = (sec: any) => {
     switch (sec.id) {
@@ -128,12 +183,11 @@ const MainLayout: React.FC = () => {
   // Loading state while verifying candidate route
   if (isCheckingRoute) {
     return (
-      <div className="min-h-screen bg-[#0B1F3A] flex items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-[#F5A623] border-t-transparent rounded-full animate-spin" />
-          <span className="text-slate-300 text-xs font-medium tracking-wider">Loading TC Consultancy...</span>
-        </div>
-      </div>
+      <BrandSplashScreen
+        logoSrc={splashLogo}
+        siteName={splashSiteName}
+        tagline={splashTagline}
+      />
     );
   }
 
@@ -163,7 +217,16 @@ const MainLayout: React.FC = () => {
 
   // Otherwise, render Public Storefront matching reference design
   return (
-    <div className="min-h-screen flex flex-col bg-white text-slate-800 font-sans selection:bg-[#F5A623] selection:text-[#0B1F3A]">
+    <div className="min-h-screen flex flex-col bg-white text-slate-800 font-sans selection:bg-[#00448C] selection:text-white">
+      {splashState !== 'hidden' && (
+        <BrandSplashScreen
+          logoSrc={splashLogo}
+          siteName={splashSiteName}
+          tagline={splashTagline}
+          fadingOut={splashState === 'fading'}
+        />
+      )}
+
       {/* Top Navbar */}
       <Navbar />
 

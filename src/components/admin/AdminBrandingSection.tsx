@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { authApi, mediaApi, contentApi } from '../../services/api';
+import { DEFAULT_BRAND_LOGO_PATH, LOCAL_MEDIA, withBasePath } from '../../utils/mediaAssets';
 import {
   Building2,
   Upload,
@@ -168,11 +169,11 @@ export const AdminBrandingSection: React.FC = () => {
   };
 
   const handleResetLogo = async () => {
-    if (confirm('Reset primary and contrast logos to the default TC Consultancy brand mark?')) {
+    if (confirm('Reset primary and contrast logos to the official TC Consultancy logo?')) {
       await resetLogoToDefault();
-      setLogoUrl('');
+      setLogoUrl(DEFAULT_BRAND_LOGO_PATH);
       setLogoDarkUrl('');
-      showToast('Logo reset to corporate default SVG monogram', 'info');
+      showToast('Logo restored to official TC Consultancy brand mark', 'info');
     }
   };
 
@@ -283,25 +284,13 @@ export const AdminBrandingSection: React.FC = () => {
               </span>
             </div>
 
-            {/* Preview Box (Navbar Background Simulation) */}
-            <div className="p-4 rounded-xl bg-[#0B1F3A] border border-slate-800 flex items-center justify-center min-h-[120px] mb-4 relative overflow-hidden group">
-              {logoUrl ? (
-                <img src={logoUrl} alt="Primary Logo" className="max-h-14 max-w-full object-contain" />
-              ) : (
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded bg-[#F5A623] flex items-center justify-center text-[#0B1F3A] font-extrabold text-xl shadow-md">
-                    <Building2 className="w-6 h-6 text-[#0B1F3A]" />
-                  </div>
-                  <div>
-                    <div className="text-white font-extrabold tracking-wider text-sm font-heading leading-tight">
-                      {branding.siteName || 'TC CONSULTANCY'}
-                    </div>
-                    <div className="text-[#F5A623] text-[9px] font-bold tracking-widest uppercase">
-                      {branding.siteTagline || 'ENGINEERING & PROJECT MANAGEMENT'}
-                    </div>
-                  </div>
-                </div>
-              )}
+            {/* Preview Box (Light Navbar Background Simulation) */}
+            <div className="p-4 rounded-xl bg-white border border-slate-200 flex items-center justify-center min-h-[120px] mb-4 relative overflow-hidden group">
+              <img
+                src={withBasePath(logoUrl) || LOCAL_MEDIA.brandLogo}
+                alt="Primary Logo"
+                className="max-h-14 max-w-full object-contain"
+              />
             </div>
 
             <p className="text-xs text-slate-500 mb-4 leading-relaxed">
@@ -326,13 +315,13 @@ export const AdminBrandingSection: React.FC = () => {
               <span>{logoUrl ? 'Replace Primary Logo' : 'Upload Primary Logo'}</span>
             </button>
 
-            {logoUrl && (
+            {logoUrl && logoUrl !== DEFAULT_BRAND_LOGO_PATH && (
               <button
                 onClick={handleResetLogo}
                 className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Reset to Monogram</span>
+                <span>Restore Official TC Logo</span>
               </button>
             )}
           </div>
@@ -353,19 +342,20 @@ export const AdminBrandingSection: React.FC = () => {
 
             {/* Preview Box (Deep Blue Footer Background) */}
             <div className="p-4 rounded-xl bg-[#071528] border border-slate-800 flex items-center justify-center min-h-[120px] mb-4 relative overflow-hidden group">
-              {logoDarkUrl || logoUrl ? (
+              {logoDarkUrl ? (
                 <img
-                  src={logoDarkUrl || logoUrl}
+                  src={withBasePath(logoDarkUrl)}
                   alt="Footer Logo"
                   className="max-h-14 max-w-full object-contain"
                 />
               ) : (
-                <div className="flex items-center gap-2.5 text-slate-400 text-xs">
-                  <div className="w-8 h-8 rounded bg-[#F5A623] flex items-center justify-center text-[#0B1F3A] font-bold">
-                    <Building2 className="w-4 h-4" />
-                  </div>
-                  <span className="font-heading font-extrabold text-white text-xs">TC CONSULTANCY</span>
-                </div>
+                <span className="inline-flex items-center bg-white rounded-xl px-4 py-2.5 shadow-sm">
+                  <img
+                    src={withBasePath(logoUrl) || LOCAL_MEDIA.brandLogo}
+                    alt="Footer Logo"
+                    className="max-h-12 max-w-[180px] object-contain"
+                  />
+                </span>
               )}
             </div>
 

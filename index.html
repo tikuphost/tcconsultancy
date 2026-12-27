@@ -9,10 +9,20 @@
     <meta property="og:description" content="A comprehensive engineering consulting firm delivering design, project management, and commercial management services across the Middle East." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="./assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      @keyframes tcSplashSlide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(260%); }
+      }
+      @keyframes tcSplashPulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.92; transform: scale(0.985); }
+      }
+    </style>
     <script>
       // Compatibility helper: ensure GitHub Pages project URLs have trailing slash
       (function() {
@@ -23,24 +33,45 @@
       })();
     </script>
   </head>
-  <body class="bg-[#F8FAFC] text-[#0B1F3A] font-sans antialiased selection:bg-[#F5A623] selection:text-white">
+  <body class="bg-[#F8FAFC] text-[#0B1F3A] font-sans antialiased selection:bg-[#00448C] selection:text-white">
     <div id="root">
-      <div id="pre-hydration-loader" style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: #0B1F3A; color: #ffffff; font-family: system-ui, -apple-system, sans-serif; padding: 20px; text-align: center;">
-        <div style="width: 54px; height: 54px; border-radius: 12px; background: linear-gradient(135deg, #F5A623, #D97D0B); display: flex; align-items: center; justify-content: center; font-weight: 800; color: #0B1F3A; font-size: 22px; margin-bottom: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.4);">
-          TC
+      <div id="pre-hydration-loader" style="position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(160deg, #FFFFFF 0%, #F5F9FE 55%, #E9F2FC 100%); color: #111827; font-family: 'Sora', 'Manrope', system-ui, -apple-system, sans-serif; padding: 24px; text-align: center; overflow: hidden;">
+        <!-- Top Brand Swoosh Accent Strip -->
+        <div style="position: fixed; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #111827 0%, #00448C 58%, #0A5DB8 100%);"></div>
+
+        <!-- Logo Presentation Stage -->
+        <div style="background: #FFFFFF; border: 1px solid rgba(0, 68, 140, 0.12); border-radius: 24px; padding: 36px 44px 32px; box-shadow: 0 20px 50px -16px rgba(0, 68, 140, 0.14), 0 4px 12px -4px rgba(17, 24, 39, 0.06); max-width: 380px; width: 100%;">
+          <img
+            src="./assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png"
+            alt="TC Consultancy FZC"
+            style="height: 84px; max-width: 260px; width: auto; object-fit: contain; display: block; margin: 0 auto 18px; animation: tcSplashPulse 2.2s ease-in-out infinite;"
+          />
+          <div style="font-size: 13px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #00448C;">
+            TC CONSULTANCY FZC
+          </div>
+          <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #334155; margin-top: 4px;">
+            Engineering &amp; Project Management
+          </div>
+
+          <!-- Royal Blue & Black Progress Track -->
+          <div style="width: 196px; height: 3px; border-radius: 999px; background: #DCE7F5; margin: 22px auto 12px; overflow: hidden; position: relative;">
+            <div style="width: 42%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #111827 0%, #00448C 60%, #0A5DB8 100%); animation: tcSplashSlide 1.25s ease-in-out infinite;"></div>
+          </div>
+
+          <div id="loader-status" style="font-size: 11.5px; color: #64748B; font-weight: 500;">
+            Preparing engineering &amp; commercial platform...
+          </div>
         </div>
-        <div style="font-size: 16px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;">TC CONSULTANCY FZC</div>
-        <div id="loader-status" style="font-size: 12px; color: #94A3B8; margin-top: 8px;">Loading Engineering & Commercial Operations Platform...</div>
-        
+
         <!-- Failsafe container shown only if loading stalls or encounters runtime error -->
-        <div id="loader-failsafe" style="display: none; margin-top: 20px; max-width: 380px; background: rgba(15, 30, 54, 0.9); border: 1px solid rgba(245, 166, 35, 0.4); border-radius: 10px; padding: 14px 18px; font-size: 12px;">
-          <p id="loader-error-text" style="color: #F87171; margin: 0 0 10px 0; font-size: 11px;">Taking longer than usual to load components.</p>
+        <div id="loader-failsafe" style="display: none; margin-top: 20px; max-width: 380px; width: 100%; background: #FFFFFF; border: 1px solid rgba(0, 68, 140, 0.22); border-radius: 14px; padding: 14px 18px; font-size: 12px; box-shadow: 0 10px 25px rgba(0, 68, 140, 0.08);">
+          <p id="loader-error-text" style="color: #B91C1C; margin: 0 0 10px 0; font-size: 11px; font-weight: 600;">Taking longer than usual to load components.</p>
           <div style="display: flex; gap: 8px; justify-content: center;">
-            <button onclick="window.location.reload()" style="background: #F5A623; color: #0B1F3A; border: none; border-radius: 6px; padding: 6px 14px; font-weight: 700; font-size: 11px; cursor: pointer; text-transform: uppercase;">
+            <button onclick="window.location.reload()" style="background: #00448C; color: #FFFFFF; border: none; border-radius: 8px; padding: 7px 16px; font-weight: 700; font-size: 11px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.05em;">
               Reload
             </button>
-            <button onclick="try{localStorage.clear();sessionStorage.clear();}catch(e){};window.location.reload();" style="background: transparent; color: #94A3B8; border: 1px solid #475569; border-radius: 6px; padding: 6px 14px; font-size: 11px; cursor: pointer;">
-              Clear Cache & Reset
+            <button onclick="try{localStorage.clear();sessionStorage.clear();}catch(e){};window.location.reload();" style="background: transparent; color: #334155; border: 1px solid #CBD5E1; border-radius: 8px; padding: 7px 14px; font-size: 11px; font-weight: 600; cursor: pointer;">
+              Clear Cache &amp; Reset
             </button>
           </div>
         </div>

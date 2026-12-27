@@ -2,6 +2,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { MapPin, Phone, Mail, ShieldCheck, ArrowUpRight } from 'lucide-react';
 import { PageView } from '../../types';
+import { LOCAL_MEDIA, withBasePath } from '../../utils/mediaAssets';
 
 export const Footer: React.FC = () => {
   const { setPage, setSelectedServiceSlug, setIsQuoteModalOpen, branding, websiteSettings, footerConfig } =
@@ -52,30 +53,25 @@ export const Footer: React.FC = () => {
             <button
               type="button"
               onClick={() => setPage('home')}
-              className="flex items-center gap-3 text-left cursor-pointer focus:outline-none"
+              className="inline-flex items-center text-left cursor-pointer focus:outline-none group"
+              aria-label="TC Consultancy Home"
             >
-              {branding.siteLogoDarkUrl || branding.siteLogoUrl ? (
+              {branding.siteLogoDarkUrl ? (
                 <img
-                  src={branding.siteLogoDarkUrl || branding.siteLogoUrl}
+                  src={withBasePath(branding.siteLogoDarkUrl)}
                   alt={branding.siteName || 'TC Consultancy FZC'}
                   referrerPolicy="no-referrer"
-                  className="h-10 max-w-[190px] w-auto object-contain"
+                  className="h-11 max-w-[200px] w-auto object-contain"
                 />
               ) : (
-                <>
-                  <div className="w-10 h-10 bg-white/10 border border-white/15 rounded-lg flex items-center justify-center relative overflow-hidden shrink-0">
-                    <div className="absolute bottom-0 inset-x-0 h-1 bg-[#F5A623]" />
-                    <span className="font-heading font-extrabold text-[15px] text-white">TC</span>
-                  </div>
-                  <div>
-                    <div className="font-heading font-bold text-base text-white tracking-tight">
-                      {branding.siteName || 'TC Consultancy FZC'}
-                    </div>
-                    <div className="text-[10px] uppercase tracking-[0.16em] text-slate-400">
-                      Engineering &amp; Cost Advisory
-                    </div>
-                  </div>
-                </>
+                <span className="inline-flex items-center bg-white rounded-xl px-4 py-2.5 shadow-sm ring-1 ring-white/15 group-hover:shadow-md transition-shadow">
+                  <img
+                    src={withBasePath(branding.siteLogoUrl) || LOCAL_MEDIA.brandLogo}
+                    alt={branding.siteName || 'TC Consultancy FZC'}
+                    referrerPolicy="no-referrer"
+                    className="h-10 sm:h-11 max-w-[185px] w-auto object-contain"
+                  />
+                </span>
               )}
             </button>
 

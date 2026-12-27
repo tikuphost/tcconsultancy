@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Menu, X, Phone, Mail, ArrowRight } from 'lucide-react';
 import { PageView } from '../../types';
+import { LOCAL_MEDIA, withBasePath } from '../../utils/mediaAssets';
 
 export const Navbar: React.FC = () => {
   const { page, setPage, setIsQuoteModalOpen, branding, navigationConfig, websiteSettings } = useApp();
@@ -57,38 +58,28 @@ export const Navbar: React.FC = () => {
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="h-[76px] flex items-center justify-between gap-4">
-          {/* Zone 1: Brand Wordmark */}
+          {/* Zone 1: Brand Logo + Company Name */}
           <button
             type="button"
             onClick={() => handleNavClick('home')}
-            className="flex items-center gap-3 shrink-0 group cursor-pointer focus:outline-none"
+            className="flex items-center gap-2.5 sm:gap-3 shrink-0 group cursor-pointer focus:outline-none"
             aria-label="TC Consultancy Home"
           >
-            {branding.siteLogoUrl ? (
-              <img
-                src={branding.siteLogoUrl}
-                alt={branding.siteName || 'TC Consultancy FZC'}
-                referrerPolicy="no-referrer"
-                className="h-10 sm:h-11 max-w-[200px] w-auto object-contain"
-              />
-            ) : (
-              <>
-                <div className="w-10 h-10 bg-[#0B1F3A] rounded-lg flex items-center justify-center relative overflow-hidden shrink-0 group-hover:bg-[#132E52] transition-colors">
-                  <div className="absolute bottom-0 inset-x-0 h-1 bg-[#F5A623]" />
-                  <span className="font-heading font-extrabold text-[15px] tracking-tight text-white">
-                    TC
-                  </span>
-                </div>
-                <div className="text-left leading-none">
-                  <span className="block font-heading font-bold text-[15px] sm:text-base tracking-tight text-[#0B1F3A] whitespace-nowrap">
-                    {branding.siteName || 'TC Consultancy'}
-                  </span>
-                  <span className="block text-[10px] font-medium tracking-[0.14em] uppercase text-slate-500 mt-1 whitespace-nowrap">
-                    Engineering &amp; Cost Advisory
-                  </span>
-                </div>
-              </>
-            )}
+            <img
+              src={withBasePath(branding.siteLogoUrl) || LOCAL_MEDIA.brandLogo}
+              alt={branding.siteName || 'TC Consultancy FZC'}
+              referrerPolicy="no-referrer"
+              className="h-9 sm:h-10 max-w-[110px] sm:max-w-[128px] w-auto object-contain transition-opacity group-hover:opacity-90 shrink-0"
+            />
+            <span className="h-7 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+            <div className="text-left leading-none">
+              <span className="block font-heading font-extrabold text-[14px] sm:text-[15px] tracking-tight text-[#0B1F3A] whitespace-nowrap group-hover:text-[#00448C] transition-colors">
+                {branding.siteName || 'TC Consultancy FZC'}
+              </span>
+              <span className="hidden sm:block text-[9.5px] font-semibold tracking-[0.11em] uppercase text-[#00448C] mt-1 whitespace-nowrap">
+                {branding.siteTagline || 'Engineering & Project Management'}
+              </span>
+            </div>
           </button>
 
           {/* Zone 2: Clean Single-Row Navigation */}

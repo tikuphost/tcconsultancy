@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { authApi } from '../../services/api';
+import { LOCAL_MEDIA, withBasePath } from '../../utils/mediaAssets';
 import { AdminTopNav } from './AdminTopNav';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminOverviewSection } from './AdminOverviewSection';
@@ -29,7 +30,7 @@ import { AdminSectionErrorBoundary } from './AdminSectionErrorBoundary';
 import { ArrowLeft, KeyRound, ShieldCheck } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
-  const { setIsAdminMode, showToast, resetChatData } = useApp();
+  const { setIsAdminMode, showToast, resetChatData, branding } = useApp();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -110,11 +111,13 @@ export const AdminDashboard: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 sm:p-6 font-sans">
         <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 shadow-sm space-y-6">
-          <div className="text-center space-y-2">
-            <div className="w-12 h-12 rounded-xl bg-[#0B1F3A] mx-auto flex items-center justify-center relative overflow-hidden">
-              <div className="absolute bottom-0 inset-x-0 h-1 bg-[#F5A623]" />
-              <span className="font-heading font-extrabold text-base text-white">TC</span>
-            </div>
+          <div className="text-center space-y-3">
+            <img
+              src={withBasePath(branding.siteLogoUrl) || LOCAL_MEDIA.brandLogo}
+              alt={branding.siteName || 'TC Consultancy'}
+              referrerPolicy="no-referrer"
+              className="h-14 max-w-[220px] w-auto object-contain mx-auto"
+            />
             <h1 className="font-heading text-2xl font-bold text-[#0B1F3A]">
               TC Website Manager
             </h1>

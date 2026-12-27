@@ -59,6 +59,7 @@ const FRIENDLY_SECTION_NAMES: Record<string, { name: string; help: string }> = {
 };
 
 const BUILTIN_HERO_PHOTOS = [
+  { label: 'Sharjah Excellence Award 2024', url: LOCAL_MEDIA.heroSharjahAward },
   { label: 'Dubai Marina Skyline', url: LOCAL_MEDIA.heroDubai },
   { label: 'Energy & Utility Grid', url: LOCAL_MEDIA.heroCleanEnergy },
   { label: 'Waterfront Cultural Museum', url: LOCAL_MEDIA.projectCulturalMuseum },

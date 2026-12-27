@@ -249,12 +249,14 @@ const normalizeServicesList = (list: any): ServiceDetail[] => {
   return list.filter(Boolean).map((item, idx) => normalizeServiceItem(item, idx));
 };
 
+const DEFAULT_BRAND_LOGO = '/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png';
+
 const DEFAULT_BRANDING: BrandingConfig = {
   siteName: 'TC Consultancy FZC',
   siteTagline: 'Engineering & Project Management',
-  siteLogoUrl: '',
+  siteLogoUrl: DEFAULT_BRAND_LOGO,
   siteLogoDarkUrl: '',
-  siteLogoMobileUrl: '',
+  siteLogoMobileUrl: DEFAULT_BRAND_LOGO,
   siteFaviconUrl: '',
 };
 
@@ -511,9 +513,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
-  const [branding, setBranding] = useState<BrandingConfig>(() =>
-    safeParseLocalStorage('tc_branding', DEFAULT_BRANDING)
-  );
+  const [branding, setBranding] = useState<BrandingConfig>(() => {
+    const stored = safeParseLocalStorage('tc_branding', DEFAULT_BRANDING);
+    return {
+      ...DEFAULT_BRANDING,
+      ...stored,
+      siteLogoUrl: stored?.siteLogoUrl || DEFAULT_BRANDING.siteLogoUrl,
+      siteLogoMobileUrl: stored?.siteLogoMobileUrl || DEFAULT_BRANDING.siteLogoMobileUrl,
+    };
+  });
 
   const [projects, setProjects] = useState<ProjectItem[]>(() =>
     safeParseLocalStorage('tc_projects', INITIAL_PROJECTS).map((p, idx) => normalizeProjectItem(p, idx))
@@ -693,7 +701,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]);
 
       if (liveBranding.status === 'fulfilled' && liveBranding.value) {
-        setBranding((prev) => ({ ...prev, ...liveBranding.value }));
+        setBranding((prev) => ({
+          ...prev,
+          ...liveBranding.value,
+          siteLogoUrl: liveBranding.value.siteLogoUrl || prev.siteLogoUrl || DEFAULT_BRANDING.siteLogoUrl,
+          siteLogoMobileUrl: liveBranding.value.siteLogoMobileUrl || prev.siteLogoMobileUrl || DEFAULT_BRANDING.siteLogoMobileUrl,
+        }));
         if (liveBranding.value.siteFaviconUrl) {
           applyFaviconToHead(liveBranding.value.siteFaviconUrl);
         }
@@ -1286,9 +1299,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const resetLogoToDefault = async (): Promise<boolean> => {
     return await updateBranding({
-      siteLogoUrl: '',
+      siteLogoUrl: DEFAULT_BRANDING.siteLogoUrl,
       siteLogoDarkUrl: '',
-      siteLogoMobileUrl: '',
+      siteLogoMobileUrl: DEFAULT_BRANDING.siteLogoMobileUrl,
     });
   };
 

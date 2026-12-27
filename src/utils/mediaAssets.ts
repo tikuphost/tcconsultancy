@@ -28,7 +28,12 @@ export function withBasePath(rawUrl?: string): string {
   return `${base}${normalized}`;
 }
 
+export const DEFAULT_BRAND_LOGO_PATH = '/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png';
+
 export const LOCAL_MEDIA = {
+  brandLogo: withBasePath(DEFAULT_BRAND_LOGO_PATH),
+  heroSharjahAward: withBasePath('/assets/aistudio/Sharjah_Excellence_Award_Ceremony_0ef6b8ad.png'),
+  arabianGulfMap: withBasePath('/images/arabian-gulf-map.png'),
   heroDubai: withBasePath('/images/hero-dubai-skyline.jpg'),
   heroCleanEnergy: withBasePath('/images/hero-clean-energy.jpg'),
   projectMarinaTower: withBasePath('/images/project-marina-tower.jpg'),

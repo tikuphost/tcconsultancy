@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { LOCAL_MEDIA, withBasePath } from '../../utils/mediaAssets';
 import {
   LayoutDashboard,
   Sliders,
@@ -175,24 +176,21 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white border-r border-slate-200 w-64 shrink-0">
       {/* Brand Header */}
-      <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+      <div className="h-[72px] px-4 border-b border-slate-200 flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={() => handleSelect('dashboard')}
-          className="flex items-center gap-2.5 text-left cursor-pointer focus:outline-none min-w-0"
+          className="flex flex-col items-start text-left cursor-pointer focus:outline-none min-w-0"
         >
-          <div className="w-8 h-8 rounded-lg bg-[#0B1F3A] flex items-center justify-center relative overflow-hidden shrink-0">
-            <div className="absolute bottom-0 inset-x-0 h-1 bg-[#F5A623]" />
-            <span className="font-heading font-extrabold text-xs text-white">TC</span>
-          </div>
-          <div className="min-w-0">
-            <div className="font-heading font-bold text-sm text-[#0B1F3A] truncate">
-              {branding.siteName || 'TC Consultancy'}
-            </div>
-            <div className="text-[11px] text-slate-500 leading-none mt-0.5">
-              Website Manager
-            </div>
-          </div>
+          <img
+            src={withBasePath(branding.siteLogoUrl) || LOCAL_MEDIA.brandLogo}
+            alt={branding.siteName || 'TC Consultancy'}
+            referrerPolicy="no-referrer"
+            className="h-9 max-w-[165px] w-auto object-contain"
+          />
+          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 leading-none mt-1">
+            Website Manager
+          </span>
         </button>
 
         {onCloseMobile && (

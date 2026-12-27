@@ -26,6 +26,7 @@ interface HeroSlide {
   subtitle: string;
   image: string;
   imageAlt: string;
+  layout?: 'showcase' | 'fullbleed';
   primaryCtaLabel: string;
   primaryCtaAction: 'services' | 'projects' | 'quote' | 'about' | 'contact';
   secondaryCtaLabel: string;
@@ -48,6 +49,25 @@ export const Hero: React.FC<HeroProps> = ({ sectionConfig }) => {
 
   const slides: HeroSlide[] = [
     {
+      id: 'sharjah-award-2024',
+      chapter: 'Sharjah Excellence Award',
+      eyebrow: 'Sharjah Economic Excellence Award 2024',
+      title: 'Honored with Silver in the Medium Private Category',
+      subtitle:
+        'TC Consultancy FZC has been formally recognized by the Sharjah Economic Excellence Award Board of Trustees for engineering rigor, commercial transparency, and sustained organizational excellence.',
+      image: LOCAL_MEDIA.heroSharjahAward,
+      imageAlt:
+        'TC Consultancy FZC receiving the Sharjah Economic Excellence Award 2024 Silver trophy and certificate in Sharjah, UAE',
+      layout: 'showcase',
+      primaryCtaLabel: sectionConfig?.ctaText || 'Explore Our Services',
+      primaryCtaAction: (sectionConfig?.ctaLink as HeroSlide['primaryCtaAction']) || 'services',
+      secondaryCtaLabel: 'View Project Portfolio',
+      secondaryCtaAction: 'projects',
+      highlightLocation: 'Sharjah, UAE · 15 March 2025',
+      highlightMetric: 'Silver Award 2024',
+      highlightCaption: 'Medium Private Category — Sharjah Economic Excellence Award',
+    },
+    {
       id: 'commercial-qs',
       chapter: 'Commercial & Cost Advisory',
       eyebrow: sectionConfig?.badgeText || 'ISO 9001:2015 Accredited Engineering Practice',
@@ -57,6 +77,7 @@ export const Hero: React.FC<HeroProps> = ({ sectionConfig }) => {
         'Independent chartered quantity surveying, architectural & MEP design consultancy, and FIDIC project management across the UAE and wider GCC.',
       image: primarySlideImage,
       imageAlt: 'Dubai Marina twilight skyline representing GCC high-rise engineering developments',
+      layout: 'fullbleed',
       primaryCtaLabel: sectionConfig?.ctaText || 'Explore Our Services',
       primaryCtaAction: (sectionConfig?.ctaLink as HeroSlide['primaryCtaAction']) || 'services',
       secondaryCtaLabel: 'View Project Portfolio',
@@ -74,6 +95,7 @@ export const Hero: React.FC<HeroProps> = ({ sectionConfig }) => {
         'From DEWA substations and ADNOC/GASCO operational hubs to mission-critical satellite facilities, we deliver rigorous pre-contract estimating and site supervision.',
       image: LOCAL_MEDIA.heroCleanEnergy,
       imageAlt: 'Utility-scale solar array and electrical substation infrastructure in the Arabian Gulf',
+      layout: 'fullbleed',
       primaryCtaLabel: 'Request Technical Proposal',
       primaryCtaAction: 'quote',
       secondaryCtaLabel: 'Explore Infrastructure',
@@ -84,13 +106,14 @@ export const Hero: React.FC<HeroProps> = ({ sectionConfig }) => {
     },
     {
       id: 'cultural-civic',
-      chapter: 'Civic, Cultural & Academic Landmarks',
+      chapter: 'Civic & Cultural Landmarks',
       eyebrow: 'Trusted by Ministries & Ruling Authorities',
       title: 'Engineering Iconic Landmarks Across the Arabian Gulf',
       subtitle:
         'Partnering with HH The Ruler’s Office Sharjah, Kuwait University, Katara Hospitality, and federal ministries from pre-design feasibility through final handover.',
       image: LOCAL_MEDIA.projectCulturalMuseum,
       imageAlt: 'Waterfront Arabian Gulf cultural museum with travertine limestone arches and glass gallery',
+      layout: 'fullbleed',
       primaryCtaLabel: 'See Institutional Clients',
       primaryCtaAction: 'about',
       secondaryCtaLabel: 'View Case Studies',
@@ -129,6 +152,7 @@ export const Hero: React.FC<HeroProps> = ({ sectionConfig }) => {
   }, [isPaused, nextSlide]);
 
   const current = slides[activeSlide] || slides[0];
+  const isShowcaseLayout = current.layout === 'showcase';
 
   return (
     <section className="relative bg-[#071528] text-white overflow-hidden">
@@ -148,93 +172,161 @@ export const Hero: React.FC<HeroProps> = ({ sectionConfig }) => {
                 alt={slide.imageAlt}
                 referrerPolicy="no-referrer"
                 className={`w-full h-full object-cover object-center transition-transform duration-[7000ms] ease-out ${
-                  idx === activeSlide ? 'scale-105' : 'scale-100'
+                  slide.layout === 'showcase'
+                    ? 'scale-110 blur-md opacity-30'
+                    : idx === activeSlide
+                    ? 'scale-105'
+                    : 'scale-100'
                 }`}
               />
             </div>
           ))}
           {/* Measured Directional Scrim for High-Contrast Editorial Legibility */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#061224]/95 via-[#0B1F3A]/80 to-[#0B1F3A]/35" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#061224]/90 via-transparent to-[#061224]/30" />
+          {isShowcaseLayout ? (
+            <div className="absolute inset-0 bg-gradient-to-br from-[#061224]/95 via-[#0B1F3A]/88 to-[#071528]/92" />
+          ) : (
+            <>
+              <div className="absolute inset-0 bg-gradient-to-r from-[#061224]/95 via-[#0B1F3A]/80 to-[#0B1F3A]/35" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#061224]/90 via-transparent to-[#061224]/30" />
+            </>
+          )}
         </div>
 
         {/* Hero Foreground Composition */}
-        <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-16 pb-12 lg:pt-24 lg:pb-16 flex-1 flex items-center">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end w-full">
-            {/* Left Dominant Copy Column */}
-            <div className="lg:col-span-8 space-y-6">
-              <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#F5A623]">
-                <span className="w-8 h-[2px] bg-[#F5A623] shrink-0" />
-                <span>{current.eyebrow}</span>
-              </div>
-
-              <h1 className="font-heading font-bold text-white text-[clamp(2.15rem,4.3vw,3.65rem)] leading-[1.08] tracking-[-0.025em] max-w-3xl">
-                {current.title}
-              </h1>
-
-              <p className="text-slate-200/95 text-base sm:text-lg leading-relaxed max-w-2xl font-normal">
-                {current.subtitle}
-              </p>
-
-              {/* Focused CTA Pair */}
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <button
-                  type="button"
-                  onClick={() => handleAction(current.primaryCtaAction)}
-                  className="inline-flex items-center gap-2.5 bg-[#F5A623] hover:bg-[#E29412] text-[#0B1F3A] font-bold text-sm px-6 py-3.5 rounded-lg transition-all duration-200 shadow-lg shadow-black/25 cursor-pointer"
-                >
-                  <span>{current.primaryCtaLabel}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAction(current.secondaryCtaAction)}
-                  className="inline-flex items-center gap-2 text-white hover:text-[#F5A623] bg-white/10 hover:bg-white/15 backdrop-blur-sm border border-white/25 font-semibold text-sm px-6 py-3.5 rounded-lg transition-all duration-200 cursor-pointer"
-                >
-                  <span>{current.secondaryCtaLabel}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Right Architectural Spotlight Card (Desktop) */}
-            <div className="hidden lg:block lg:col-span-4">
-              <div className="bg-[#0B1F3A]/80 backdrop-blur-md border border-white/15 rounded-xl p-6 shadow-2xl space-y-4">
-                <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-slate-300">
-                  <span className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#F5A623]" />
-                    {current.highlightLocation}
-                  </span>
-                  <span className="font-mono text-[#F5A623] tabular-nums">
-                    0{activeSlide + 1} / 0{slides.length}
-                  </span>
+        <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-12 pb-10 lg:pt-16 lg:pb-14 flex-1 flex items-center">
+          {isShowcaseLayout ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center w-full">
+              {/* Left Editorial Copy */}
+              <div className="lg:col-span-5 space-y-5 order-2 lg:order-1">
+                <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#F5A623]">
+                  <span className="w-7 h-[2px] bg-[#F5A623] shrink-0" />
+                  <span>{current.eyebrow}</span>
                 </div>
 
-                <div className="pt-1 border-t border-white/10">
-                  <div className="font-heading text-3xl font-bold text-white tracking-tight tabular-nums">
-                    {current.highlightMetric}
-                  </div>
-                  <p className="text-xs text-slate-300 leading-relaxed mt-1.5">
-                    {current.highlightCaption}
-                  </p>
-                </div>
+                <h1 className="font-heading font-bold text-white text-[clamp(1.9rem,3.3vw,2.95rem)] leading-[1.1] tracking-[-0.02em]">
+                  {current.title}
+                </h1>
 
-                <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-300 font-medium">
-                    SAIF Zone HQ, Sharjah · UAE
-                  </span>
+                <p className="text-slate-200/95 text-sm sm:text-base leading-relaxed font-normal">
+                  {current.subtitle}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3.5 pt-2">
                   <button
                     type="button"
-                    onClick={() => setIsQuoteModalOpen(true)}
-                    className="text-xs font-semibold text-[#F5A623] hover:text-white transition-colors inline-flex items-center gap-1 cursor-pointer"
+                    onClick={() => handleAction(current.primaryCtaAction)}
+                    className="inline-flex items-center gap-2.5 bg-[#F5A623] hover:bg-[#E29412] text-[#0B1F3A] font-bold text-sm px-6 py-3.5 rounded-lg transition-all duration-200 shadow-lg shadow-black/25 cursor-pointer"
                   >
-                    <span>Start RFQ</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>{current.primaryCtaLabel}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleAction(current.secondaryCtaAction)}
+                    className="inline-flex items-center gap-2 text-white hover:text-[#F5A623] bg-white/10 hover:bg-white/15 backdrop-blur-sm border border-white/25 font-semibold text-sm px-6 py-3.5 rounded-lg transition-all duration-200 cursor-pointer"
+                  >
+                    <span>{current.secondaryCtaLabel}</span>
                   </button>
                 </div>
               </div>
+
+              {/* Right Unobstructed Official Ceremony Photograph */}
+              <div className="lg:col-span-7 order-1 lg:order-2">
+                <div className="rounded-2xl overflow-hidden border border-[#F5A623]/35 bg-[#0B1F3A] shadow-2xl shadow-black/50">
+                  <img
+                    src={current.image}
+                    alt={current.imageAlt}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-auto block object-cover"
+                  />
+                  <div className="px-5 py-3 bg-[#061224]/90 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-white font-semibold">
+                      <Award className="w-4 h-4 text-[#F5A623] shrink-0" />
+                      <span>{current.highlightCaption}</span>
+                    </div>
+                    <span className="text-slate-300 font-medium">{current.highlightLocation}</span>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end w-full">
+              {/* Left Dominant Copy Column */}
+              <div className="lg:col-span-8 space-y-6">
+                <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#F5A623]">
+                  <span className="w-8 h-[2px] bg-[#F5A623] shrink-0" />
+                  <span>{current.eyebrow}</span>
+                </div>
+
+                <h1 className="font-heading font-bold text-white text-[clamp(2.15rem,4.3vw,3.65rem)] leading-[1.08] tracking-[-0.025em] max-w-3xl">
+                  {current.title}
+                </h1>
+
+                <p className="text-slate-200/95 text-base sm:text-lg leading-relaxed max-w-2xl font-normal">
+                  {current.subtitle}
+                </p>
+
+                {/* Focused CTA Pair */}
+                <div className="flex flex-wrap items-center gap-4 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => handleAction(current.primaryCtaAction)}
+                    className="inline-flex items-center gap-2.5 bg-[#F5A623] hover:bg-[#E29412] text-[#0B1F3A] font-bold text-sm px-6 py-3.5 rounded-lg transition-all duration-200 shadow-lg shadow-black/25 cursor-pointer"
+                  >
+                    <span>{current.primaryCtaLabel}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleAction(current.secondaryCtaAction)}
+                    className="inline-flex items-center gap-2 text-white hover:text-[#F5A623] bg-white/10 hover:bg-white/15 backdrop-blur-sm border border-white/25 font-semibold text-sm px-6 py-3.5 rounded-lg transition-all duration-200 cursor-pointer"
+                  >
+                    <span>{current.secondaryCtaLabel}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Right Architectural Spotlight Card (Desktop) */}
+              <div className="hidden lg:block lg:col-span-4">
+                <div className="bg-[#0B1F3A]/80 backdrop-blur-md border border-white/15 rounded-xl p-6 shadow-2xl space-y-4">
+                  <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-slate-300">
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#F5A623]" />
+                      {current.highlightLocation}
+                    </span>
+                    <span className="font-mono text-[#F5A623] tabular-nums">
+                      0{activeSlide + 1} / 0{slides.length}
+                    </span>
+                  </div>
+
+                  <div className="pt-1 border-t border-white/10">
+                    <div className="font-heading text-3xl font-bold text-white tracking-tight tabular-nums">
+                      {current.highlightMetric}
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed mt-1.5">
+                      {current.highlightCaption}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-white/10 flex items-center justify-between">
+                    <span className="text-[11px] text-slate-300 font-medium">
+                      SAIF Zone HQ, Sharjah · UAE
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsQuoteModalOpen(true)}
+                      className="text-xs font-semibold text-[#F5A623] hover:text-white transition-colors inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Start RFQ</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Bottom Interactive Slide Chapter Rail */}
@@ -242,7 +334,7 @@ export const Hero: React.FC<HeroProps> = ({ sectionConfig }) => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4">
               {/* Chapter Tabs */}
-              <div className="grid grid-cols-3 gap-3 sm:gap-6 flex-1">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 flex-1">
                 {slides.map((slide, idx) => {
                   const isActive = idx === activeSlide;
                   return (
