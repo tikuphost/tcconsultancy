@@ -1,14 +1,17 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import {
-  MessageSquare,
+  Sliders,
+  Building2,
+  Users,
+  Palette,
+  Phone,
+  Globe,
   FileText,
-  Building,
-  Newspaper,
-  TrendingUp,
-  Tag,
+  MessageCircle,
   ArrowRight,
-  Clock,
+  Plus,
+  ExternalLink,
 } from 'lucide-react';
 
 interface AdminOverviewProps {
@@ -16,230 +19,351 @@ interface AdminOverviewProps {
 }
 
 export const AdminOverviewSection: React.FC<AdminOverviewProps> = ({ onNavigateTab }) => {
-  const { chatSessions, quotations, projects, blogPosts, chatTags } = useApp();
+  const {
+    chatSessions,
+    quotations,
+    projects,
+    clientsContent,
+    setIsAdminMode,
+    homepageSections,
+  } = useApp();
 
-  const activeChats = chatSessions.filter((s) => s.status !== 'resolved').length;
-  const pendingRFQs = quotations.filter((q) => q.status === 'Pending').length;
-  const totalRFQValue = quotations.reduce((acc, q) => acc + q.totalAED, 0);
+  const unreadChats = chatSessions.reduce(
+    (acc, s) => acc + (s.unreadStaffCount || s.unreadAdminCount || 0),
+    0
+  );
+  const pendingQuotes = quotations.filter((q) => q.status === 'Pending').length;
+  const activeSectionsCount = homepageSections.filter((s) => s.enabled !== false).length;
 
-  // Calculate tag distribution
-  const tagUsageMap: Record<string, number> = {};
-  chatSessions.forEach((s) => {
-    s.tags.forEach((t) => {
-      tagUsageMap[t] = (tagUsageMap[t] || 0) + 1;
-    });
-  });
-
-  const sortedTags = Object.entries(tagUsageMap)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8);
-
-  const maxUsage = Math.max(...Object.values(tagUsageMap), 1);
+  const quickTasks = [
+    {
+      tab: 'homepage',
+      icon: Sliders,
+      title: 'Homepage & Hero Banner',
+      desc: 'Update main headlines, hero photos, or show and hide homepage sections.',
+      meta: `${activeSectionsCount} active sections`,
+    },
+    {
+      tab: 'projects',
+      icon: Building2,
+      title: 'Projects Portfolio',
+      desc: 'Add new delivered projects, upload site photos, and choose homepage highlights.',
+      meta: `${projects.length} projects published`,
+    },
+    {
+      tab: 'clients',
+      icon: Users,
+      title: 'Clients & Partner Logos',
+      desc: 'Manage government authorities, ministries, and upload client logos.',
+      meta: `${clientsContent.length} client partners`,
+    },
+    {
+      tab: 'branding',
+      icon: Palette,
+      title: 'Logo & Brand Identity',
+      desc: 'Upload your header logo, dark footer logo, browser icon, and company name.',
+      meta: 'Brand assets',
+    },
+    {
+      tab: 'settings',
+      icon: Phone,
+      title: 'Phone, WhatsApp & Address',
+      desc: 'Update Sharjah HQ, India office number, WhatsApp link, and contact email.',
+      meta: 'Contact details',
+    },
+    {
+      tab: 'services',
+      icon: Globe,
+      title: 'Services, About & Careers',
+      desc: 'Keep your engineering services, leadership team, FAQs, and job openings fresh.',
+      meta: 'Core website pages',
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Page Title */}
-      <div>
-        <h1 className="text-xl font-extrabold text-[#0B1F3A] uppercase font-heading">
-          EXECUTIVE OVERVIEW & TELEMETRY
-        </h1>
-        <p className="text-xs text-[#5A6678]">
-          Real-time metrics across inquiry threads, proposal valuations, and Hostinger Cloud container services.
-        </p>
+    <div className="space-y-8">
+      {/* Welcoming Hero Header */}
+      <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="space-y-2 max-w-2xl">
+          <div className="text-xs font-semibold text-[#B87308]">Welcome back</div>
+          <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#0B1F3A] tracking-tight">
+            Manage Your TC Consultancy Website
+          </h2>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Pick any section below to update text, swap photos, add projects, or reply to customer quote requests. Every saved change updates your live website automatically.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigateTab('projects')}
+            className="inline-flex items-center gap-2 bg-[#0B1F3A] hover:bg-[#16345C] text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4 text-[#F5A623]" />
+            <span>Add a Project</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.removeItem('tc_preview_active');
+              window.history.pushState({}, '', '/');
+              setIsAdminMode(false);
+            }}
+            className="inline-flex items-center gap-2 border border-slate-200 hover:border-[#0B1F3A] text-[#0B1F3A] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
+          >
+            <ExternalLink className="w-4 h-4" />
+            <span>Preview Live Site</span>
+          </button>
+        </div>
       </div>
 
-      {/* 4 Metric Cards */}
+      {/* 4 Clean At-a-Glance Summary Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1 */}
-        <div
-          onClick={() => onNavigateTab('chat')}
-          className="bg-white p-5 rounded-xl border border-[#E3E6EB] hover:border-[#F5A623] shadow-xs hover:shadow-md transition cursor-pointer"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              ACTIVE LIVE SESSIONS
-            </span>
-            <span className="p-2 rounded-lg bg-red-50 text-red-600">
-              <MessageSquare className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="text-2xl font-extrabold text-[#0B1F3A] font-mono mb-1">
-            {activeChats} <span className="text-xs font-normal text-slate-500">/ {chatSessions.length}</span>
-          </div>
-          <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-            <TrendingUp className="w-3 h-3" />
-            <span>Multi-tag routing active</span>
-          </div>
-        </div>
-
-        {/* Metric 2 */}
-        <div
+        <button
+          type="button"
           onClick={() => onNavigateTab('quotations')}
-          className="bg-white p-5 rounded-xl border border-[#E3E6EB] hover:border-[#F5A623] shadow-xs hover:shadow-md transition cursor-pointer"
+          className="bg-white border border-slate-200 hover:border-[#0B1F3A]/40 rounded-xl p-5 text-left transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              RFQ PROPOSAL PIPELINE
-            </span>
-            <span className="p-2 rounded-lg bg-amber-50 text-amber-600">
-              <FileText className="w-4 h-4" />
-            </span>
+          <div className="flex items-center justify-between text-xs text-slate-500 mb-3">
+            <span className="font-medium">Quote Requests</span>
+            <FileText className="w-4 h-4 text-[#B87308]" />
           </div>
-          <div className="text-2xl font-extrabold text-[#0B1F3A] font-mono mb-1">
-            AED {(totalRFQValue / 1000).toFixed(0)}k
+          <div className="font-heading text-3xl font-bold text-[#0B1F3A] tabular-nums">
+            {quotations.length}
           </div>
-          <div className="text-[11px] text-slate-500 font-semibold">
-            {pendingRFQs} proposal(s) awaiting review
+          <div className="text-xs text-slate-500 mt-1">
+            {pendingQuotes > 0 ? `${pendingQuotes} awaiting your reply` : 'All requests reviewed'}
           </div>
-        </div>
+        </button>
 
-        {/* Metric 3 */}
-        <div
-          onClick={() => onNavigateTab('projects')}
-          className="bg-white p-5 rounded-xl border border-[#E3E6EB] hover:border-[#F5A623] shadow-xs hover:shadow-md transition cursor-pointer"
+        <button
+          type="button"
+          onClick={() => onNavigateTab('chat')}
+          className="bg-white border border-slate-200 hover:border-[#0B1F3A]/40 rounded-xl p-5 text-left transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              DELIVERED ASSIGNMENTS
-            </span>
-            <span className="p-2 rounded-lg bg-blue-50 text-blue-600">
-              <Building className="w-4 h-4" />
-            </span>
+          <div className="flex items-center justify-between text-xs text-slate-500 mb-3">
+            <span className="font-medium">Live Chat Messages</span>
+            <MessageCircle className="w-4 h-4 text-[#B87308]" />
           </div>
-          <div className="text-2xl font-extrabold text-[#0B1F3A] font-mono mb-1">
+          <div className="font-heading text-3xl font-bold text-[#0B1F3A] tabular-nums">
+            {unreadChats}
+          </div>
+          <div className="text-xs text-slate-500 mt-1">
+            Unread across {chatSessions.length} conversations
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('projects')}
+          className="bg-white border border-slate-200 hover:border-[#0B1F3A]/40 rounded-xl p-5 text-left transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-xs text-slate-500 mb-3">
+            <span className="font-medium">Published Projects</span>
+            <Building2 className="w-4 h-4 text-[#0B1F3A]" />
+          </div>
+          <div className="font-heading text-3xl font-bold text-[#0B1F3A] tabular-nums">
             {projects.length}
           </div>
-          <div className="text-[11px] text-slate-500 font-semibold">
-            Across UAE, Kuwait, Qatar & Bahrain
+          <div className="text-xs text-slate-500 mt-1">
+            {projects.filter((p) => p.isFeatured).length} featured on homepage
           </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('clients')}
+          className="bg-white border border-slate-200 hover:border-[#0B1F3A]/40 rounded-xl p-5 text-left transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-xs text-slate-500 mb-3">
+            <span className="font-medium">Client Logos</span>
+            <Users className="w-4 h-4 text-[#0B1F3A]" />
+          </div>
+          <div className="font-heading text-3xl font-bold text-[#0B1F3A] tabular-nums">
+            {clientsContent.length}
+          </div>
+          <div className="text-xs text-slate-500 mt-1">Shown in client showcase</div>
+        </button>
+      </div>
+
+      {/* Guided Visual Website Map ("What would you like to update?") */}
+      <div className="space-y-4">
+        <div>
+          <h3 className="font-heading text-lg font-bold text-[#0B1F3A]">
+            What would you like to update?
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Select a card to open its step-by-step editor.
+          </p>
         </div>
 
-        {/* Metric 4 */}
-        <div
-          onClick={() => onNavigateTab('tags')}
-          className="bg-white p-5 rounded-xl border border-[#E3E6EB] hover:border-[#F5A623] shadow-xs hover:shadow-md transition cursor-pointer"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              ROUTING TAG LIBRARY
-            </span>
-            <span className="p-2 rounded-lg bg-purple-50 text-purple-600">
-              <Tag className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="text-2xl font-extrabold text-[#0B1F3A] font-mono mb-1">
-            {chatTags.length}
-          </div>
-          <div className="text-[11px] text-slate-500 font-semibold">
-            Custom & system taxonomy tags
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {quickTasks.map((task) => {
+            const Icon = task.icon;
+            return (
+              <button
+                key={task.tab}
+                type="button"
+                onClick={() => onNavigateTab(task.tab)}
+                className="group bg-white border border-slate-200 hover:border-[#0B1F3A] rounded-xl p-5 text-left transition-all flex flex-col justify-between gap-4 cursor-pointer"
+              >
+                <div className="space-y-3">
+                  <div className="w-10 h-10 rounded-lg bg-slate-100 group-hover:bg-[#0B1F3A] text-[#0B1F3A] group-hover:text-[#F5A623] flex items-center justify-center transition-colors">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="font-heading text-sm font-bold text-[#0B1F3A]">
+                      {task.title}
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">{task.desc}</p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span className="text-slate-500">{task.meta}</span>
+                  <span className="font-semibold text-[#0B1F3A] group-hover:text-[#B87308] inline-flex items-center gap-1 transition-colors">
+                    Edit
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Grid: Top Tags Usage Chart & Recent RFQs */}
+      {/* Recent Customer Inquiries & Live Chat Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Top Tags Horizontal Frequency Chart (5 cols) */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-xl border border-[#E3E6EB] shadow-xs">
-          <div className="flex items-center justify-between mb-4">
+        {/* Recent Quote Requests */}
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div>
-              <h2 className="text-xs font-extrabold text-[#0B1F3A] uppercase tracking-wide">
-                TOP ROUTING TAG DISTRIBUTION
-              </h2>
-              <p className="text-[11px] text-slate-400">Active session frequencies</p>
+              <h3 className="font-heading text-sm font-bold text-[#0B1F3A]">
+                Recent Quote Requests
+              </h3>
+              <p className="text-xs text-slate-500">Latest project briefs submitted by visitors</p>
             </div>
             <button
-              onClick={() => onNavigateTab('tags')}
-              className="text-xs font-bold text-amber-600 hover:underline flex items-center gap-1"
+              type="button"
+              onClick={() => onNavigateTab('quotations')}
+              className="text-xs font-semibold text-[#0B1F3A] hover:text-[#B87308] inline-flex items-center gap-1 cursor-pointer"
             >
-              <span>Manage</span>
-              <ArrowRight className="w-3 h-3" />
+              <span>View all</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="space-y-3 pt-2">
-            {sortedTags.map(([tagName, count]) => {
-              const tagObj = chatTags.find((t) => t.name === tagName);
-              const color = tagObj?.color || '#3B82F6';
-              const percent = Math.round((count / maxUsage) * 100);
-
-              return (
-                <div key={tagName} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-700 flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
-                      <span>{tagName}</span>
-                    </span>
-                    <span className="font-mono text-slate-500 font-bold">{count} threads</span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${percent}%`, backgroundColor: color }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {quotations.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              No quote requests received yet. When visitors click "Get a Quote" on the website, their submissions appear here.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 text-slate-400 font-medium">
+                    <th className="py-3 px-6">Client &amp; Project</th>
+                    <th className="py-3 px-4 text-right">Estimate</th>
+                    <th className="py-3 px-6 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {quotations.slice(0, 4).map((rfq) => (
+                    <tr
+                      key={rfq.id}
+                      onClick={() => onNavigateTab('quotations')}
+                      className="hover:bg-slate-50 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3.5 px-6">
+                        <div className="font-semibold text-[#0B1F3A]">{rfq.customerName}</div>
+                        <div className="text-[11px] text-slate-500 truncate max-w-[240px]">
+                          {rfq.projectTitle}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-semibold text-[#0B1F3A] tabular-nums whitespace-nowrap">
+                        {rfq.totalAED > 0
+                          ? `AED ${rfq.totalAED.toLocaleString()}`
+                          : 'Awaiting Pricing'}
+                      </td>
+                      <td className="py-3.5 px-6 text-right">
+                        <span
+                          className={`text-xs font-semibold ${
+                            rfq.status === 'Confirmed'
+                              ? 'text-emerald-700'
+                              : rfq.status === 'Pending'
+                              ? 'text-amber-700'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          {rfq.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
-        {/* Recent RFQs & Inquiries Table (7 cols) */}
-        <div className="lg:col-span-7 bg-white p-6 rounded-xl border border-[#E3E6EB] shadow-xs">
-          <div className="flex items-center justify-between mb-4">
+        {/* Recent Live Chat Messages */}
+        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div>
-              <h2 className="text-xs font-extrabold text-[#0B1F3A] uppercase tracking-wide">
-                RECENT PROPOSALS & QUOTATIONS
-              </h2>
-              <p className="text-[11px] text-slate-400">Active commercial tenders</p>
+              <h3 className="font-heading text-sm font-bold text-[#0B1F3A]">
+                Recent Live Chats
+              </h3>
+              <p className="text-xs text-slate-500">Direct visitor questions</p>
             </div>
             <button
-              onClick={() => onNavigateTab('quotations')}
-              className="text-xs font-bold text-amber-600 hover:underline flex items-center gap-1"
+              type="button"
+              onClick={() => onNavigateTab('chat')}
+              className="text-xs font-semibold text-[#0B1F3A] hover:text-[#B87308] inline-flex items-center gap-1 cursor-pointer"
             >
-              <span>View All</span>
-              <ArrowRight className="w-3 h-3" />
+              <span>Open inbox</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 text-[10px] text-slate-400 uppercase">
-                  <th className="pb-2">RFQ #</th>
-                  <th className="pb-2">Client / Project</th>
-                  <th className="pb-2 text-right">Value (AED)</th>
-                  <th className="pb-2 text-center">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {quotations.slice(0, 5).map((rfq) => (
-                  <tr key={rfq.id} className="hover:bg-slate-50 transition">
-                    <td className="py-2.5 font-mono font-bold text-[#0B1F3A]">{rfq.rfqNumber}</td>
-                    <td className="py-2.5">
-                      <div className="font-bold text-slate-800">{rfq.customerName}</div>
-                      <div className="text-[11px] text-slate-400 truncate max-w-xs">{rfq.projectTitle}</div>
-                    </td>
-                    <td className="py-2.5 text-right font-mono font-bold text-[#0B1F3A]">
-                      AED {rfq.totalAED.toLocaleString()}
-                    </td>
-                    <td className="py-2.5 text-center">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          rfq.status === 'Confirmed'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : rfq.status === 'Pending'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}
-                      >
-                        {rfq.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {chatSessions.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              No live chat messages yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {chatSessions.slice(0, 4).map((session) => {
+                const unread = session.unreadStaffCount || session.unreadAdminCount || 0;
+                return (
+                  <button
+                    key={session.id}
+                    type="button"
+                    onClick={() => onNavigateTab('chat')}
+                    className="w-full px-6 py-3.5 text-left hover:bg-slate-50 transition-colors flex items-start justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-[#0B1F3A] truncate">
+                          {session.customerName}
+                        </span>
+                        {unread > 0 && (
+                          <span className="text-[11px] font-bold text-amber-700">
+                            · {unread} new
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 truncate mt-0.5">
+                        {session.lastMessageText}
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
+                      {session.lastMessageTime}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

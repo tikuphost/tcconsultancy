@@ -1,108 +1,130 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import {
-  ShieldCheck,
-  Award,
-  Users,
-  Target,
-  Eye,
-  CheckCircle2,
-  Building,
-  Briefcase,
-  ArrowRight,
-} from 'lucide-react';
+import { ShieldCheck, Award, Target, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { LOCAL_MEDIA } from '../../utils/mediaAssets';
 
 export const AboutPage: React.FC = () => {
-  const { setPage, setIsQuoteModalOpen } = useApp();
+  const { aboutContent, aboutTeam, setPage, setIsQuoteModalOpen } = useApp();
+
+  const getInitials = (name: string) => {
+    const cleaned = (name || 'TC').replace(/^(Eng\.|Arch\.|Dr\.|Mr\.|Ms\.)\s*/i, '');
+    return cleaned
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('');
+  };
+
+  const pillars = [
+    {
+      number: '01',
+      title: aboutContent.pillar1Title || 'Precision & Technical Rigor',
+      desc:
+        aboutContent.pillar1Desc ||
+        'Uncompromising adherence to detailed bills of quantities, engineering tolerances, and statutory compliance.',
+    },
+    {
+      number: '02',
+      title: aboutContent.pillar2Title || 'Commercial Transparency',
+      desc:
+        aboutContent.pillar2Desc ||
+        'Independent cost governance aligned with RICS and AACEI standards, protecting capital investments.',
+    },
+    {
+      number: '03',
+      title: aboutContent.pillar3Title || 'Sustainable Engineering',
+      desc:
+        aboutContent.pillar3Desc ||
+        'Energy-efficient MEP systems and durable structural designs tailored to Arabian Gulf climate realities.',
+    },
+  ];
 
   return (
-    <div className="bg-[#F8FAFC]">
-      {/* Page Header Banner */}
-      <section className="bg-[#0B1F3A] text-white py-16 sm:py-20 border-b border-slate-800 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#F5A623_1px,transparent_1px)] [background-size:16px_16px]" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="max-w-3xl">
-            <span className="text-[#F5A623] text-xs font-extrabold tracking-widest uppercase font-mono block mb-2">
-              ABOUT TC CONSULTANCY
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight uppercase leading-tight font-heading mb-4">
-              ADDING VALUE THROUGH PROFESSIONAL INTEGRITY
-            </h1>
-            <p className="text-slate-300 text-base sm:text-lg leading-relaxed">
-              TC Consultancy (Group of Companies) is a comprehensive engineering consulting firm
-              fulfilling client needs in a timely and efficient manner across the GCC region.
-            </p>
+    <div className="bg-white min-h-screen">
+      {/* Page Header */}
+      <section className="bg-[#0B1F3A] text-white py-16 lg:py-22 border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#F5A623] mb-3">
+            <span className="w-6 h-[2px] bg-[#F5A623]" />
+            <span>About TC Consultancy</span>
           </div>
+          <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight max-w-3xl leading-tight">
+            {aboutContent.headline || 'Adding Value Through Professional Integrity'}
+          </h1>
+          <p className="text-slate-300 text-sm sm:text-base mt-4 max-w-2xl leading-relaxed">
+            {aboutContent.introText}
+          </p>
         </div>
       </section>
 
-      {/* Main Profile & Director Experience */}
-      <section className="py-16 sm:py-20 bg-white border-b border-[#E3E6EB]">
+      {/* Firm Overview & Architectural Visual */}
+      <section className="py-16 lg:py-24 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-7">
-              <span className="text-[#F5A623] text-xs font-extrabold tracking-widest uppercase font-mono block mb-2">
-                OUR HERITAGE & LEADERSHIP
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B1F3A] uppercase tracking-tight font-heading mb-6">
-                30 YEARS COMBINED DIRECTOR EXPERIENCE
+            <div className="lg:col-span-6 space-y-6">
+              <div className="inline-flex items-baseline gap-3">
+                <span className="font-heading text-5xl font-bold text-[#0B1F3A] tabular-nums">
+                  {aboutContent.directorExperienceYears || '30'}+
+                </span>
+                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#B87308]">
+                  Years Combined Director Experience
+                </span>
+              </div>
+
+              <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#0B1F3A] tracking-tight leading-snug">
+                Independent Engineering &amp; Cost Governance From Inception to Handover
               </h2>
 
-              <p className="text-[#5A6678] text-base leading-relaxed mb-5">
-                Our Directors have a combined experience of 30 years, which has enriched their
-                knowledge and expertise in the field of construction and infrastructure. Our objective
-                is to earn and establish the trust and goodwill of every patron in order to embark on
-                a long-lasting and mutually beneficial professional relationship with them.
+              <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed">
+                {aboutContent.directorBio}
               </p>
 
-              <p className="text-[#5A6678] text-base leading-relaxed mb-6">
-                We support our clients in making the right decisions on strategy, operation, risk,
-                procurement, and value. Our multidisciplinary workforce includes Members of the Royal
-                Institution of Chartered Surveyors (RICS), Certified Cost Engineers (AACEI), Architects,
-                and highly skilled Engineers with work experience in the Middle East and internationally.
-              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                {[
+                  'ISO 9001:2015 Certified QMS',
+                  'RICS & AACEI Chartered Standards',
+                  'FIDIC Red, Yellow & White Book',
+                  'UAE Municipality & Civil Defence Approvals',
+                ].map((item) => (
+                  <div key={item} className="flex items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
+                    <CheckCircle2 className="w-4 h-4 text-[#F5A623] shrink-0" />
+                    <span>{item}</span>
+                  </div>
+                ))}
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div className="p-4 rounded-lg bg-[#F5F6F8] border border-[#E3E6EB]">
-                  <div className="text-2xl font-extrabold text-[#0B1F3A] font-mono mb-1">
-                    RICS
-                  </div>
-                  <div className="text-xs font-bold text-[#0B1F3A] mb-1">
-                    Chartered Surveyors
-                  </div>
-                  <div className="text-[11px] text-[#5A6678]">
-                    Global standards in cost consultancy, valuations, and contract administration.
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-lg bg-[#F5F6F8] border border-[#E3E6EB]">
-                  <div className="text-2xl font-extrabold text-[#0B1F3A] font-mono mb-1">
-                    AACEI
-                  </div>
-                  <div className="text-xs font-bold text-[#0B1F3A] mb-1">
-                    Certified Cost Engineers
-                  </div>
-                  <div className="text-[11px] text-[#5A6678]">
-                    Scientific total cost management, risk profiling, and project controls.
-                  </div>
-                </div>
+              <div className="flex flex-wrap gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setPage('projects')}
+                  className="inline-flex items-center gap-2 bg-[#0B1F3A] hover:bg-[#16345C] text-white text-sm font-semibold px-5 py-3 rounded-lg transition-colors cursor-pointer"
+                >
+                  <span>Explore Delivered Projects</span>
+                  <ArrowRight className="w-4 h-4 text-[#F5A623]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsQuoteModalOpen(true)}
+                  className="inline-flex items-center gap-2 border border-slate-300 hover:border-[#0B1F3A] text-[#0B1F3A] text-sm font-semibold px-5 py-3 rounded-lg transition-colors cursor-pointer"
+                >
+                  <span>Submit Project Brief</span>
+                </button>
               </div>
             </div>
 
-            <div className="lg:col-span-5">
-              <div className="relative rounded-2xl overflow-hidden shadow-2xl border-4 border-white">
+            <div className="lg:col-span-6">
+              <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-lg aspect-[4/3] bg-[#0B1F3A]">
                 <img
-                  src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1000&q=80"
-                  alt="TC Consultancy Construction Engineering Site"
+                  src={LOCAL_MEDIA.projectUniversityCampus}
+                  alt="Modern Gulf architectural campus representing TC Consultancy institutional projects"
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B1F3A]/90 via-[#0B1F3A]/30 to-transparent flex flex-col justify-end p-6 text-white">
-                  <span className="text-[#F5A623] text-xs font-extrabold uppercase tracking-widest font-mono">
-                    SHARJAH FZC HEADQUARTERS
-                  </span>
-                  <div className="text-lg font-bold font-heading">
-                    Registered & Accredited in UAE & GCC
-                  </div>
+                <div className="absolute inset-0 bg-gradient-to-t from-[#071528]/70 via-transparent to-transparent" />
+                <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between text-white text-xs">
+                  <span className="font-semibold">SAIF Zone HQ · Sharjah, UAE</span>
+                  <span className="text-[#F5A623] font-mono">Est. 2017 · GCC Operations</span>
                 </div>
               </div>
             </div>
@@ -110,85 +132,94 @@ export const AboutPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Mission & Vision Section */}
-      <section className="py-16 bg-[#F5F6F8] border-b border-[#E3E6EB]">
+      {/* Core Operating Pillars */}
+      <section className="py-16 lg:py-22 bg-[#F8FAFC] border-y border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Mission Card */}
-            <div className="p-8 rounded-xl bg-white border border-[#E3E6EB] shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="w-12 h-12 rounded-lg bg-[#0B1F3A] text-[#F5A623] flex items-center justify-center mb-6">
-                  <Target className="w-6 h-6" />
-                </div>
-                <span className="text-[#F5A623] text-xs font-extrabold tracking-widest uppercase font-mono block mb-1">
-                  CORE PURPOSE
-                </span>
-                <h3 className="text-2xl font-extrabold text-[#0B1F3A] uppercase font-heading mb-4">
-                  OUR MISSION
-                </h3>
-                <p className="text-[#5A6678] text-sm sm:text-base leading-relaxed">
-                  TC Consultancy (Group of Companies) is a comprehensive engineering consulting firm
-                  that wishes to fulfil the needs of each client in a timely and efficient manner.
-                  The objective is to earn and establish the trust and goodwill of every patron in
-                  order to embark on a long-lasting and mutually beneficial professional relationship
-                  with them. We support our clients in making the right decisions on strategy,
-                  operation, risk, procurement, and value.
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center gap-2 text-xs font-bold text-[#0B1F3A]">
-                <CheckCircle2 className="w-4 h-4 text-[#F5A623]" />
-                Client-Centered Decision Architecture
-              </div>
+          <div className="max-w-2xl mb-12">
+            <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#B87308] mb-2.5">
+              <span className="w-6 h-[2px] bg-[#F5A623]" />
+              <span>Guiding Principles</span>
             </div>
+            <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#0B1F3A]">
+              How We Protect Patron Capital &amp; Schedule
+            </h2>
+          </div>
 
-            {/* Vision Card */}
-            <div className="p-8 rounded-xl bg-white border border-[#E3E6EB] shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="w-12 h-12 rounded-lg bg-[#F5A623] text-[#0B1F3A] flex items-center justify-center mb-6">
-                  <Eye className="w-6 h-6" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {pillars.map((p) => (
+              <div
+                key={p.number}
+                className="bg-white border border-slate-200 rounded-xl p-7 space-y-4"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-[#B87308]">{p.number}</span>
+                  {p.number === '01' ? (
+                    <Target className="w-5 h-5 text-[#0B1F3A]" />
+                  ) : p.number === '02' ? (
+                    <Award className="w-5 h-5 text-[#0B1F3A]" />
+                  ) : (
+                    <ShieldCheck className="w-5 h-5 text-[#0B1F3A]" />
+                  )}
                 </div>
-                <span className="text-[#F5A623] text-xs font-extrabold tracking-widest uppercase font-mono block mb-1">
-                  STRATEGIC HORIZON
-                </span>
-                <h3 className="text-2xl font-extrabold text-[#0B1F3A] uppercase font-heading mb-4">
-                  OUR VISION
-                </h3>
-                <p className="text-[#5A6678] text-sm sm:text-base leading-relaxed">
-                  To be one of the leading international providers of technical and support services
-                  for the construction industry, generating enduring value for our clients and the
-                  communities in which we operate.
-                </p>
+                <h3 className="font-heading text-lg font-bold text-[#0B1F3A]">{p.title}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">{p.desc}</p>
               </div>
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center gap-2 text-xs font-bold text-[#0B1F3A]">
-                <CheckCircle2 className="w-4 h-4 text-[#F5A623]" />
-                International Engineering Excellence
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ISO Quality Strip Callout */}
-      <section className="py-12 bg-white border-b border-[#E3E6EB]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#0B1F3A] text-[#F5A623] mb-4">
-            <ShieldCheck className="w-7 h-7" />
+      {/* Leadership Team */}
+      <section className="py-16 lg:py-24 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-12">
+            <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#B87308] mb-2.5">
+              <span className="w-6 h-[2px] bg-[#F5A623]" />
+              <span>Executive Leadership</span>
+            </div>
+            <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#0B1F3A]">
+              Chartered Directors &amp; Principal Consultants
+            </h2>
           </div>
-          <h3 className="text-xl sm:text-2xl font-extrabold text-[#0B1F3A] uppercase tracking-tight mb-3">
-            ISO 9001 QUALITY SYSTEM COMMITMENT
-          </h3>
-          <p className="text-slate-600 text-sm sm:text-base leading-relaxed max-w-3xl mx-auto mb-6">
-            All our offices are ISO 9001 Quality Assurance accredited, demonstrating our commitment
-            to quality. It is this commitment and our dedication to our clients' needs that form the
-            cornerstone of our business.
-          </p>
-          <button
-            onClick={() => setIsQuoteModalOpen(true)}
-            className="inline-flex items-center gap-2 bg-[#F5A623] hover:bg-[#E8911A] text-[#0B1F3A] font-extrabold text-xs uppercase px-6 py-3 rounded shadow transition"
-          >
-            <span>DISCUSS YOUR PROJECT WITH OUR LEADERSHIP</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {aboutTeam.map((member) => (
+              <div
+                key={member.id}
+                className="bg-[#F8FAFC] border border-slate-200/90 rounded-xl p-6 flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-4">
+                  {member.image ? (
+                    <img
+                      src={member.image}
+                      alt={member.name}
+                      referrerPolicy="no-referrer"
+                      className="w-16 h-16 rounded-xl object-cover border border-slate-200"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-xl bg-[#0B1F3A] text-white font-heading font-bold text-lg flex items-center justify-center relative overflow-hidden">
+                      <div className="absolute bottom-0 inset-x-0 h-1 bg-[#F5A623]" />
+                      <span>{getInitials(member.name)}</span>
+                    </div>
+                  )}
+
+                  <div>
+                    <h3 className="font-heading text-base font-bold text-[#0B1F3A]">
+                      {member.name}
+                    </h3>
+                    <div className="text-xs font-semibold text-[#B87308] mt-0.5">
+                      {member.role}
+                    </div>
+                    {member.credentials && (
+                      <div className="text-[11px] text-slate-500 mt-1">{member.credentials}</div>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-slate-600 leading-relaxed">{member.bio}</p>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </div>

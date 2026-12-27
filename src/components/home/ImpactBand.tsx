@@ -1,90 +1,71 @@
 import React from 'react';
-import { Award, HardHat, Users, Globe2 } from 'lucide-react';
+import { RichHomepageSection } from '../../types';
 
-export const ImpactBand: React.FC = () => {
+interface ImpactBandProps {
+  sectionConfig?: RichHomepageSection;
+}
+
+export const ImpactBand: React.FC<ImpactBandProps> = ({ sectionConfig }) => {
   const stats = [
     {
-      id: 'stat-1',
-      icon: Award,
-      value: '30+',
-      label: 'YEARS COMBINED EXPERIENCE',
-      subtext: 'Director leadership across GCC',
+      value: '27+',
+      label: 'Years Combined Experience',
+      detail: 'Chartered leadership across UAE & GCC megaprojects',
     },
     {
-      id: 'stat-2',
-      icon: HardHat,
       value: '250+',
-      label: 'PROJECTS DELIVERED',
-      subtext: 'Completed with zero compromise',
+      label: 'Projects Delivered',
+      detail: 'High-rise, civic, cultural, energy, and academic assets',
     },
     {
-      id: 'stat-3',
-      icon: Users,
-      value: '120+',
-      label: 'CLIENTS SERVED',
-      subtext: 'Government & leading developers',
+      value: 'AED 3.5B+',
+      label: 'Capital Value Governed',
+      detail: 'Independent cost advice & FIDIC contract administration',
     },
     {
-      id: 'stat-4',
-      icon: Globe2,
-      value: '5',
-      label: 'COUNTRIES / GCC REGIONS',
-      subtext: 'UAE, Qatar, Kuwait, Bahrain, KSA',
+      value: '6',
+      label: 'GCC Nations Served',
+      detail: 'UAE, Kuwait, Qatar, Bahrain, Saudi Arabia & Oman',
     },
   ];
 
   return (
-    <section className="bg-[#0B1F3A] text-white py-14 sm:py-16 border-y border-slate-800 relative overflow-hidden">
-      {/* Subtle background radial glow */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-[#F5A623]/5 rounded-full blur-3xl pointer-events-none" />
+    <section className="bg-[#0B1F3A] text-white py-18 lg:py-22 relative overflow-hidden">
+      {/* Subtle architectural line accent */}
+      <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#F5A623]/40 to-transparent" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          {/* Left Title Block (4 cols on lg) */}
-          <div className="lg:col-span-4 border-l-2 border-[#F5A623] pl-4 sm:pl-6">
-            <span className="text-[#F5A623] text-xs font-extrabold tracking-widest uppercase font-mono block mb-1">
-              OUR IMPACT
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight uppercase leading-snug font-heading">
-              NUMBERS THAT REFLECT OUR COMMITMENT
-            </h2>
-            <p className="text-slate-400 text-xs sm:text-sm mt-2 leading-relaxed">
-              Decades of technical integrity, precision surveying, and fiduciary protection for client capital.
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        {(sectionConfig?.title || sectionConfig?.subtitle) && (
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-12 mb-12 border-b border-white/10">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F5A623] mb-2">
+                {sectionConfig?.badgeText || 'Measured Performance'}
+              </div>
+              <h2 className="font-heading text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                {sectionConfig?.title || 'Measurable Track Record in GCC Infrastructure'}
+              </h2>
+            </div>
+            <p className="text-sm text-slate-300 max-w-md leading-relaxed">
+              {sectionConfig?.subtitle ||
+                'Over two decades of independent commercial governance and multidisciplinary engineering excellence.'}
             </p>
           </div>
+        )}
 
-          {/* Right 4 KPI Tiles (8 cols on lg) */}
-          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/80">
-            {stats.map((stat, idx) => {
-              const Icon = stat.icon;
-              return (
-                <div
-                  key={stat.id}
-                  className={`flex flex-col items-center text-center px-3 ${
-                    idx !== 0 ? 'pt-4 sm:pt-0' : ''
-                  }`}
-                >
-                  <div className="w-10 h-10 rounded-full bg-slate-800/60 border border-slate-700/60 flex items-center justify-center text-[#F5A623] mb-3">
-                    <Icon className="w-5 h-5 stroke-[1.8]" />
-                  </div>
-
-                  {/* Huge Number */}
-                  <div className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white font-mono tracking-tight mb-1">
-                    {stat.value}
-                  </div>
-
-                  {/* Caption */}
-                  <div className="text-[11px] sm:text-xs font-bold text-[#F5A623] uppercase tracking-wider mb-1 leading-tight">
-                    {stat.label}
-                  </div>
-
-                  <div className="text-[10px] text-slate-400 leading-tight hidden sm:block">
-                    {stat.subtext}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0 lg:divide-x lg:divide-white/10">
+          {stats.map((stat, idx) => (
+            <div
+              key={stat.label}
+              className={`${idx > 0 ? 'lg:pl-8' : ''} ${idx < stats.length - 1 ? 'lg:pr-8' : ''}`}
+            >
+              <div className="font-heading text-4xl lg:text-[42px] font-bold text-white tracking-tight tabular-nums leading-none">
+                {stat.value}
+              </div>
+              <div className="h-[2px] w-8 bg-[#F5A623] my-4" />
+              <div className="text-sm font-semibold text-white">{stat.label}</div>
+              <p className="text-xs text-slate-300/90 mt-1.5 leading-relaxed">{stat.detail}</p>
+            </div>
+          ))}
         </div>
       </div>
     </section>

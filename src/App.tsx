@@ -8,6 +8,7 @@ import { ProjectsMapSection } from './components/home/ProjectsMapSection';
 import { FeaturedProjects } from './components/home/FeaturedProjects';
 import { IsoStrip } from './components/home/IsoStrip';
 import { CtaBanner } from './components/home/CtaBanner';
+import { ClientsSection } from './components/home/ClientsSection';
 import { FaqSection } from './components/home/FaqSection';
 import { ContactSection } from './components/home/ContactSection';
 import { Footer } from './components/footer/Footer';
@@ -18,19 +19,143 @@ import { ClientsPage } from './components/pages/ClientsPage';
 import { CareersPage } from './components/pages/CareersPage';
 import { BlogPage } from './components/pages/BlogPage';
 import { ContactPage } from './components/pages/ContactPage';
+import { NotFoundPage } from './components/pages/NotFoundPage';
 import { ChatFloatingWidget } from './components/chat/ChatFloatingWidget';
 import { QuoteModal } from './components/quote/QuoteModal';
 import { AdminDashboard } from './components/admin/AdminDashboard';
-import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
+import { authApi } from './services/api';
+import { CheckCircle2, AlertTriangle, Info, X, ShieldCheck } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
-  const { page, isAdminMode, toast } = useApp();
+  const { page, setPage, isAdminMode, setIsAdminMode, toast, homepageSections } = useApp();
+  const [isRouteNotFound, setIsRouteNotFound] = React.useState(false);
+  const [isCheckingRoute, setIsCheckingRoute] = React.useState(true);
+
+  const renderHomepageSection = (sec: any) => {
+    switch (sec.id) {
+      case 'hero':
+        return <Hero key={sec.id} sectionConfig={sec} />;
+      case 'expertise':
+        return <ExpertiseStrip key={sec.id} sectionConfig={sec} />;
+      case 'impact':
+      case 'metrics':
+        return <ImpactBand key={sec.id} sectionConfig={sec} />;
+      case 'clients':
+        return <ClientsSection key={sec.id} sectionConfig={sec} />;
+      case 'projects-map':
+      case 'map':
+        return <ProjectsMapSection key={sec.id} sectionConfig={sec} />;
+      case 'featured-projects':
+      case 'portfolio':
+      case 'projects':
+        return <FeaturedProjects key={sec.id} sectionConfig={sec} />;
+      case 'iso-strip':
+      case 'iso':
+        return <IsoStrip key={sec.id} sectionConfig={sec} />;
+      case 'cta':
+      case 'cta-banner':
+        return <CtaBanner key={sec.id} sectionConfig={sec} />;
+      case 'faq':
+      case 'faqs':
+        return <FaqSection key={sec.id} sectionConfig={sec} />;
+      case 'contact':
+        return <ContactSection key={sec.id} sectionConfig={sec} />;
+      default:
+        return null;
+    }
+  };
+
+  // Clear 404 state whenever user navigates via Navbar/buttons
+  React.useEffect(() => {
+    setIsRouteNotFound(false);
+  }, [page]);
+
+  // Securely verify initial route or browser back/forward navigation
+  React.useEffect(() => {
+    const handleLocationChange = () => {
+      const rawPath = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+      const publicRoutes = ['', 'home', 'about', 'services', 'projects', 'clients', 'careers', 'blog', 'contact'];
+
+      if (publicRoutes.includes(rawPath)) {
+        const targetPage = rawPath && rawPath !== 'home' ? (rawPath as any) : 'home';
+        setPage(targetPage);
+        setIsAdminMode(false);
+        setIsRouteNotFound(false);
+        setIsCheckingRoute(false);
+        return;
+      }
+
+      // Instant synchronous match for known admin slugs & preview
+      if (
+        rawPath === 'tcdashboard' ||
+        rawPath === 'tc-sec-gateway-8x2' ||
+        rawPath === 'preview' ||
+        rawPath === 'admin'
+      ) {
+        setIsAdminMode(true);
+        setIsRouteNotFound(false);
+        setIsCheckingRoute(false);
+        return;
+      }
+
+      // Candidate path is not a public route.
+      // Query server-side verifySlug to check if this is a custom private admin access gateway.
+      authApi
+        .verifySlug(rawPath)
+        .then((res) => {
+          if (res.valid) {
+            setIsAdminMode(true);
+            setIsRouteNotFound(false);
+          } else {
+            setIsAdminMode(false);
+            setIsRouteNotFound(true);
+          }
+          setIsCheckingRoute(false);
+        })
+        .catch(() => {
+          setIsRouteNotFound(true);
+          setIsCheckingRoute(false);
+        });
+    };
+
+    handleLocationChange();
+    window.addEventListener('popstate', handleLocationChange);
+    return () => {
+      window.removeEventListener('popstate', handleLocationChange);
+    };
+  }, [setIsAdminMode, setPage]);
+
+  // Loading state while verifying candidate route
+  if (isCheckingRoute) {
+    return (
+      <div className="min-h-screen bg-[#0B1F3A] flex items-center justify-center p-4">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-[#F5A623] border-t-transparent rounded-full animate-spin" />
+          <span className="text-slate-300 text-xs font-medium tracking-wider">Loading TC Consultancy...</span>
+        </div>
+      </div>
+    );
+  }
 
   // If in Admin Mode, render full Command Center
   if (isAdminMode) {
     return (
       <div className="relative min-h-screen bg-[#F8FAFC]">
         <AdminDashboard />
+        <ToastContainer toast={toast} />
+      </div>
+    );
+  }
+
+  // If route is invalid or obsolete admin URL, render 404
+  if (isRouteNotFound) {
+    return (
+      <div className="min-h-screen flex flex-col bg-white text-slate-800 font-sans selection:bg-[#F5A623] selection:text-[#0B1F3A]">
+        <Navbar />
+        <main className="flex-1">
+          <NotFoundPage />
+        </main>
+        <Footer />
         <ToastContainer toast={toast} />
       </div>
     );
@@ -45,17 +170,26 @@ const MainLayout: React.FC = () => {
       {/* Main Routed Page Content */}
       <main className="flex-1">
         {page === 'home' && (
-          <>
-            <Hero />
-            <ExpertiseStrip />
-            <ImpactBand />
-            <ProjectsMapSection />
-            <FeaturedProjects />
-            <IsoStrip />
-            <CtaBanner />
-            <FaqSection />
-            <ContactSection />
-          </>
+          homepageSections && homepageSections.length > 0 ? (
+            <>
+              {homepageSections
+                .filter((sec) => sec.enabled !== false)
+                .map((sec) => renderHomepageSection(sec))}
+            </>
+          ) : (
+            <>
+              <Hero />
+              <ExpertiseStrip />
+              <ImpactBand />
+              <ClientsSection />
+              <ProjectsMapSection />
+              <FeaturedProjects />
+              <IsoStrip />
+              <CtaBanner />
+              <FaqSection />
+              <ContactSection />
+            </>
+          )
         )}
 
         {page === 'about' && <AboutPage />}
@@ -69,6 +203,37 @@ const MainLayout: React.FC = () => {
 
       {/* Footer */}
       <Footer />
+
+      {/* Floating WhatsApp Quick Contact Button */}
+      <a
+        href="https://wa.me/918105233700?text=Hello%20TC%20Consultancy,%20I%20would%20like%20to%20inquire%20about%20your%20engineering%20consultancy%20services."
+        target="_blank"
+        rel="noopener noreferrer"
+        className="fixed bottom-6 left-6 z-40 bg-[#25D366] hover:bg-[#20bd5a] text-white p-3.5 rounded-full shadow-2xl flex items-center gap-2 group transition-all duration-300 transform hover:scale-105"
+        title="Chat with TC Consultancy on WhatsApp (+91 8105233700)"
+        aria-label="WhatsApp Contact (+91 8105233700)"
+      >
+        <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
+          <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
+        </svg>
+        <span className="max-w-0 overflow-hidden whitespace-nowrap group-hover:max-w-xs transition-all duration-300 text-xs font-bold font-mono">
+          WhatsApp (+91 8105233700)
+        </span>
+      </a>
+
+      {/* Temporary TC Dashboard Preview Floating Button */}
+      <button
+        onClick={() => {
+          sessionStorage.setItem('tc_preview_active', 'true');
+          window.history.pushState({}, '', '/tcdashboard');
+          setIsAdminMode(true);
+        }}
+        className="fixed bottom-22 right-5 z-40 bg-[#0B1F3A]/95 hover:bg-[#071528] text-[#F5A623] hover:text-white border-2 border-[#F5A623]/70 hover:border-[#F5A623] px-3.5 py-2 rounded-full shadow-2xl flex items-center gap-2 group transition-all duration-200 transform hover:scale-105 font-sans cursor-pointer backdrop-blur-xs text-xs font-bold"
+        title="Temporary preview button for TC Dashboard"
+      >
+        <ShieldCheck className="w-4 h-4 text-[#F5A623]" />
+        <span>TC Dashboard (Preview)</span>
+      </button>
 
       {/* Floating Customer Live Chat Widget */}
       <ChatFloatingWidget />

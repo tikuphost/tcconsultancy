@@ -1,330 +1,587 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
+import { mediaApi } from '../../services/api';
 import { ProjectItem } from '../../types';
-import { Building, Plus, Search, Trash2, Edit2, Star, CheckCircle, X } from 'lucide-react';
+import {
+  LOCAL_MEDIA,
+  formatProjectValueShort,
+  normalizeProjectCoordinates,
+  resolveArchitecturalImage,
+} from '../../utils/mediaAssets';
+import {
+  Plus,
+  Search,
+  Edit2,
+  Trash2,
+  Star,
+  MapPin,
+  X,
+  Upload,
+  Check,
+  LayoutGrid,
+  List,
+} from 'lucide-react';
+
+const BUILTIN_PROJECT_PHOTOS = [
+  { label: 'Marina Tower', url: LOCAL_MEDIA.projectMarinaTower },
+  { label: 'Cultural Museum', url: LOCAL_MEDIA.projectCulturalMuseum },
+  { label: 'University Campus', url: LOCAL_MEDIA.projectUniversityCampus },
+  { label: 'Dubai Skyline', url: LOCAL_MEDIA.heroDubai },
+  { label: 'Energy & Utility', url: LOCAL_MEDIA.heroCleanEnergy },
+];
+
+const SECTORS: ProjectItem['category'][] = [
+  'Commercial',
+  'Government',
+  'Education',
+  'Hospitality',
+  'Industrial',
+  'Real Estate & Development',
+];
 
 export const AdminProjectsSection: React.FC = () => {
   const { projects, addProject, updateProject, deleteProject, showToast } = useApp();
   const [search, setSearch] = useState('');
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [sectorFilter, setSectorFilter] = useState('ALL');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Form State for new project
-  const [name, setName] = useState('');
-  const [service, setService] = useState('Design Consultancy');
-  const [client, setClient] = useState('');
-  const [value, setValue] = useState('15,000,000');
-  const [consultant, setConsultant] = useState('TC Consultancy FZC');
-  const [location, setLocation] = useState('Sharjah, UAE');
-  const [category, setCategory] = useState('Commercial');
-  const [status, setStatus] = useState<'completed' | 'in_progress'>('completed');
-  const [featured, setFeatured] = useState(false);
-  const [image, setImage] = useState(
-    'https://images.unsplash.com/photo-1541888946425-d0fbb18615f3?auto=format&fit=crop&w=1000&q=80'
-  );
+  const [form, setForm] = useState({
+    name: '',
+    client: '',
+    location: 'Dubai, UAE',
+    category: 'Commercial' as ProjectItem['category'],
+    service: 'Cost Consultancy',
+    consultant: 'TC Consultancy FZC',
+    value: 'AED 50,000,000',
+    year: '2025',
+    status: 'completed' as ProjectItem['status'],
+    image: LOCAL_MEDIA.projectMarinaTower as string,
+    isFeatured: false,
+    description: '',
+  });
 
-  const filtered = projects.filter(
-    (p) =>
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.client.toLowerCase().includes(search.toLowerCase()) ||
-      p.consultant.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = projects.filter((p) => {
+    const matchesSector = sectorFilter === 'ALL' || p.category === sectorFilter;
+    if (!matchesSector) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.client || '').toLowerCase().includes(q) ||
+      (p.location || '').toLowerCase().includes(q)
+    );
+  });
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const openAddModal = () => {
+    setEditingId(null);
+    setForm({
+      name: '',
+      client: '',
+      location: 'Dubai, UAE',
+      category: 'Commercial',
+      service: 'Cost Consultancy',
+      consultant: 'TC Consultancy FZC',
+      value: 'AED 50,000,000',
+      year: String(new Date().getFullYear()),
+      status: 'completed',
+      image: LOCAL_MEDIA.projectMarinaTower,
+      isFeatured: false,
+      description: '',
+    });
+    setModalOpen(true);
+  };
+
+  const openEditModal = (proj: ProjectItem) => {
+    setEditingId(proj.id);
+    setForm({
+      name: proj.name || '',
+      client: proj.client || '',
+      location: proj.location || 'Dubai, UAE',
+      category: proj.category || 'Commercial',
+      service: proj.service || 'Cost Consultancy',
+      consultant: proj.consultant || 'TC Consultancy FZC',
+      value: proj.value || 'AED 50,000,000',
+      year: proj.year || '2024',
+      status: proj.status || 'completed',
+      image: resolveArchitecturalImage(proj.image, `${proj.name} ${proj.category}`),
+      isFeatured: Boolean(proj.isFeatured ?? proj.featured),
+      description: proj.description || '',
+    });
+    setModalOpen(true);
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const res = await mediaApi.upload(file);
+      if (res.success && res.url) {
+        setForm((prev) => ({ ...prev, image: res.url! }));
+        showToast('Project photo uploaded!', 'success');
+      } else {
+        showToast(res.error || 'Could not upload photo.', 'error');
+      }
+    } catch {
+      showToast('Photo upload failed. Please try a JPG or PNG image.', 'error');
+    } finally {
+      setIsUploading(false);
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !client) {
-      showToast('Please provide Project Name and Client', 'warning');
+    if (!form.name.trim() || !form.client.trim()) {
+      showToast('Please enter the Project Name and Client Name.', 'warning');
       return;
     }
 
-    const newProj: ProjectItem = {
-      id: 'proj-' + Date.now(),
-      name,
-      service,
-      client,
-      value: value.startsWith('AED') ? value : `AED ${value}`,
-      consultant,
-      location,
-      category,
-      coordinates: [25.3284, 55.5165],
-      featured,
-      image,
-      status,
-      description: 'Delivered in strict compliance with ISO 9001 quality assurance standards.',
-    };
+    const coordinates = normalizeProjectCoordinates(undefined, form.location, form.name.split(',')[0]);
 
-    addProject(newProj);
-    setIsAddModalOpen(false);
-    // Reset
-    setName('');
-    setClient('');
-    setValue('15,000,000');
+    if (editingId) {
+      updateProject(editingId, {
+        ...form,
+        featured: form.isFeatured,
+        coordinates,
+      });
+    } else {
+      addProject({
+        id: `proj-${Date.now()}`,
+        ...form,
+        featured: form.isFeatured,
+        coordinates,
+      });
+    }
+    setModalOpen(false);
   };
 
   const toggleFeatured = (proj: ProjectItem) => {
-    updateProject(proj.id, { featured: !proj.featured });
-    showToast(`Project "${proj.name}" featured status toggled`, 'info');
+    const next = !Boolean(proj.isFeatured ?? proj.featured);
+    updateProject(proj.id, { isFeatured: next, featured: next });
+    showToast(
+      next
+        ? `"${proj.name}" will now appear on the Homepage.`
+        : `Removed "${proj.name}" from Homepage highlights.`,
+      'info'
+    );
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Header Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-extrabold text-[#0B1F3A] uppercase font-heading flex items-center gap-2">
-            <Building className="w-5 h-5 text-[#F5A623]" />
-            <span>PROJECTS REPOSITORY ({projects.length})</span>
-          </h1>
-          <p className="text-xs text-[#5A6678]">
-            Manage delivered assignments, live site coordinates, and featured homepage showcases.
+          <h2 className="font-heading text-lg font-bold text-[#0B1F3A]">
+            Projects Portfolio ({projects.length})
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Add projects, upload photos, and click the star icon to choose which projects appear on your homepage.
           </p>
         </div>
 
         <button
-          onClick={() => setIsAddModalOpen(true)}
-          className="bg-[#F5A623] hover:bg-[#E8911A] text-[#0B1F3A] font-extrabold text-xs uppercase px-4 py-2.5 rounded-lg shadow-xs tracking-wider flex items-center gap-1.5 transition"
+          type="button"
+          onClick={openAddModal}
+          className="inline-flex items-center justify-center gap-2 bg-[#0B1F3A] hover:bg-[#16345C] text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition-colors shrink-0 cursor-pointer"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4 text-[#F5A623]" />
           <span>Add New Project</span>
         </button>
       </div>
 
-      {/* Filter and Table */}
-      <div className="bg-white rounded-xl border border-[#E3E6EB] overflow-hidden shadow-xs">
-        <div className="p-3.5 border-b border-[#E3E6EB] bg-slate-50 flex items-center justify-between gap-4">
-          <div className="relative w-full max-w-sm">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* Filter & Search Toolbar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 flex-1">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search by project name, client, or consultant..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E3E6EB] text-xs text-[#0B1F3A] bg-white focus:outline-none focus:border-[#F5A623]"
+              placeholder="Search projects by name, client, or city..."
+              className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
             />
           </div>
 
-          <span className="text-xs text-slate-500 font-mono">
-            Showing {filtered.length} of {projects.length}
-          </span>
+          <select
+            value={sectorFilter}
+            onChange={(e) => setSectorFilter(e.target.value)}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+          >
+            <option value="ALL">All Sectors</option>
+            {SECTORS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-200">
-                <th className="py-3 px-4">Project Name</th>
-                <th className="py-3 px-4">Service</th>
-                <th className="py-3 px-4">Client</th>
-                <th className="py-3 px-4">Consultant</th>
-                <th className="py-3 px-4 font-mono text-right">Value</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-center">Featured</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.map((proj) => (
-                <tr key={proj.id} className="hover:bg-slate-50/70 transition">
-                  <td className="py-3 px-4 max-w-xs">
-                    <div className="font-bold text-[#0B1F3A] truncate">{proj.name}</div>
-                    <div className="text-[10px] text-slate-400">{proj.location}</div>
-                  </td>
-
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded bg-slate-100 text-[#0B1F3A] font-semibold text-[11px] border border-slate-200">
-                      {proj.service}
-                    </span>
-                  </td>
-
-                  <td className="py-3 px-4 font-medium text-slate-800 truncate max-w-[180px]">
-                    {proj.client}
-                  </td>
-
-                  <td className="py-3 px-4 text-slate-500 truncate max-w-[180px]">
-                    {proj.consultant}
-                  </td>
-
-                  <td className="py-3 px-4 text-right font-mono font-bold text-[#0B1F3A] whitespace-nowrap">
-                    {proj.value === 'N/A'
-                      ? 'N/A'
-                      : proj.value.startsWith('AED')
-                      ? proj.value
-                      : `AED ${proj.value}`}
-                  </td>
-
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                        proj.status === 'completed'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {proj.status === 'completed' ? 'Completed' : 'In Progress'}
-                    </span>
-                  </td>
-
-                  <td className="py-3 px-4 text-center">
-                    <button
-                      onClick={() => toggleFeatured(proj)}
-                      className={`p-1 rounded transition ${
-                        proj.featured ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 hover:text-slate-500'
-                      }`}
-                      title={proj.featured ? 'Featured on Home' : 'Not Featured'}
-                    >
-                      <Star className="w-4 h-4 fill-current" />
-                    </button>
-                  </td>
-
-                  <td className="py-3 px-4 text-right">
-                    <button
-                      onClick={() => deleteProject(proj.id)}
-                      className="p-1.5 text-slate-400 hover:text-red-600 rounded hover:bg-red-50 transition"
-                      title="Delete Project"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="flex items-center gap-1 bg-white border border-slate-200 p-1 rounded-lg self-start md:self-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode('grid')}
+            aria-label="Card view"
+            className={`p-1.5 rounded-md cursor-pointer ${
+              viewMode === 'grid' ? 'bg-[#0B1F3A] text-white' : 'text-slate-500 hover:text-[#0B1F3A]'
+            }`}
+          >
+            <LayoutGrid className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            aria-label="List view"
+            className={`p-1.5 rounded-md cursor-pointer ${
+              viewMode === 'list' ? 'bg-[#0B1F3A] text-white' : 'text-slate-500 hover:text-[#0B1F3A]'
+            }`}
+          >
+            <List className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
-      {/* Add Project Modal */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <h2 className="text-base font-extrabold text-[#0B1F3A] uppercase">
-                ADD NEW DELIVERED PROJECT
-              </h2>
+      {/* Visual Grid or Compact List */}
+      {viewMode === 'grid' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filtered.map((proj, idx) => {
+            const isFeatured = Boolean(proj.isFeatured ?? proj.featured);
+            return (
+              <div
+                key={proj.id}
+                className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between"
+              >
+                <div>
+                  <div className="relative h-40 bg-[#0B1F3A] overflow-hidden">
+                    <img
+                      src={resolveArchitecturalImage(proj.image, `${proj.name} ${proj.category}`, idx)}
+                      alt={proj.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => toggleFeatured(proj)}
+                      title={isFeatured ? 'Featured on Homepage' : 'Click to feature on Homepage'}
+                      className={`absolute top-3 right-3 px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 shadow-sm cursor-pointer transition-colors ${
+                        isFeatured
+                          ? 'bg-[#F5A623] text-[#0B1F3A]'
+                          : 'bg-black/60 text-white hover:bg-black/80'
+                      }`}
+                    >
+                      <Star className={`w-3.5 h-3.5 ${isFeatured ? 'fill-current' : ''}`} />
+                      <span>{isFeatured ? 'Homepage' : 'Feature'}</span>
+                    </button>
+                  </div>
+
+                  <div className="p-4 space-y-1.5">
+                    <div className="text-[11px] text-slate-500">
+                      {proj.category} · {formatProjectValueShort(proj.value)}
+                    </div>
+                    <h3 className="font-heading text-sm font-bold text-[#0B1F3A] leading-snug">
+                      {proj.name}
+                    </h3>
+                    <div className="text-xs text-slate-500 flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span className="truncate">{proj.location}</span>
+                    </div>
+                    <div className="text-xs text-slate-600 truncate">Client: {proj.client}</div>
+                  </div>
+                </div>
+
+                <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(proj)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A] hover:text-[#B87308] cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit Details</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteProject(proj.id)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-red-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-semibold">
+                  <th className="py-3 px-4">Project</th>
+                  <th className="py-3 px-4">Client</th>
+                  <th className="py-3 px-4">Location</th>
+                  <th className="py-3 px-4 text-right">Value</th>
+                  <th className="py-3 px-4 text-center">Homepage</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((proj) => {
+                  const isFeatured = Boolean(proj.isFeatured ?? proj.featured);
+                  return (
+                    <tr key={proj.id} className="hover:bg-slate-50">
+                      <td className="py-3 px-4 font-semibold text-[#0B1F3A]">{proj.name}</td>
+                      <td className="py-3 px-4 text-slate-600">{proj.client}</td>
+                      <td className="py-3 px-4 text-slate-500">{proj.location}</td>
+                      <td className="py-3 px-4 text-right font-semibold text-[#0B1F3A] tabular-nums">
+                        {formatProjectValueShort(proj.value)}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleFeatured(proj)}
+                          className={`p-1.5 rounded-md cursor-pointer ${
+                            isFeatured ? 'text-[#F5A623]' : 'text-slate-300 hover:text-slate-500'
+                          }`}
+                        >
+                          <Star className={`w-4 h-4 ${isFeatured ? 'fill-current' : ''}`} />
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 text-right space-x-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(proj)}
+                          className="text-xs font-semibold text-[#0B1F3A] hover:text-[#B87308] cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteProject(proj.id)}
+                          className="text-xs font-medium text-slate-400 hover:text-red-600 cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Clean Add / Edit Project Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#071528]/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-heading text-base font-bold text-[#0B1F3A]">
+                {editingId ? 'Edit Project Details' : 'Add a New Project'}
+              </h3>
               <button
-                onClick={() => setIsAddModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700"
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-[#0B1F3A] hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleAddSubmit} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Project Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Al Khan Mixed-Use Tower"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-200 focus:outline-none focus:border-[#F5A623]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Service Type</label>
-                  <select
-                    value={service}
-                    onChange={(e) => setService(e.target.value)}
-                    className="w-full px-3 py-2 rounded border border-slate-200 bg-white"
-                  >
-                    <option value="Design Consultancy">Design Consultancy</option>
-                    <option value="Cost Consultancy">Cost Consultancy</option>
-                    <option value="Cost Advice">Cost Advice</option>
-                    <option value="Project Management">Project Management</option>
-                    <option value="Structural & MEP Design">Structural & MEP Design</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Category</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2 rounded border border-slate-200 bg-white"
-                  >
-                    <option value="Government">Government</option>
-                    <option value="Commercial">Commercial</option>
-                    <option value="Hospitality">Hospitality</option>
-                    <option value="Education">Education</option>
-                    <option value="Industrial">Industrial</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Client Name *</label>
+            <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Project Name *
+                  </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Ministry of Labour"
-                    value={client}
-                    onChange={(e) => setClient(e.target.value)}
-                    className="w-full px-3 py-2 rounded border border-slate-200 focus:outline-none focus:border-[#F5A623]"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="e.g. Marina Pearl Residential Tower, Dubai"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Project Value (AED)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Client / Organization *
+                  </label>
                   <input
                     type="text"
-                    placeholder="15,000,000"
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                    className="w-full px-3 py-2 rounded border border-slate-200 focus:outline-none focus:border-[#F5A623]"
+                    required
+                    value={form.client}
+                    onChange={(e) => setForm({ ...form, client: e.target.value })}
+                    placeholder="e.g. DEWA / Sheffield Real Estate"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    City &amp; Country
+                  </label>
+                  <input
+                    type="text"
+                    value={form.location}
+                    onChange={(e) => setForm({ ...form, location: e.target.value })}
+                    placeholder="e.g. Dubai, UAE"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Sector / Category
+                  </label>
+                  <select
+                    value={form.category}
+                    onChange={(e) =>
+                      setForm({ ...form, category: e.target.value as ProjectItem['category'] })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-[#0B1F3A] bg-white focus:outline-none focus:border-[#0B1F3A]"
+                  >
+                    {SECTORS.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Project Value (AED)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.value}
+                    onChange={(e) => setForm({ ...form, value: e.target.value })}
+                    placeholder="e.g. AED 120,000,000"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Service Provided
+                  </label>
+                  <input
+                    type="text"
+                    value={form.service}
+                    onChange={(e) => setForm({ ...form, service: e.target.value })}
+                    placeholder="e.g. Cost Consultancy / Project Management"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Lead Consultant
+                  </label>
+                  <input
+                    type="text"
+                    value={form.consultant}
+                    onChange={(e) => setForm({ ...form, consultant: e.target.value })}
+                    placeholder="e.g. AECOM / TC Consultancy FZC"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Consultant</label>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Short Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="Describe the work delivered on this project in 1–2 plain sentences..."
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A] resize-none"
+                />
+              </div>
+
+              {/* Project Photo Upload + Built-In Picker */}
+              <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-700">Project Photo</label>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#0B1F3A] cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{isUploading ? 'Uploading...' : 'Upload Photo'}</span>
+                  </button>
                   <input
-                    type="text"
-                    value={consultant}
-                    onChange={(e) => setConsultant(e.target.value)}
-                    className="w-full px-3 py-2 rounded border border-slate-200 focus:outline-none focus:border-[#F5A623]"
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
                   />
                 </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Location</label>
-                  <input
-                    type="text"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full px-3 py-2 rounded border border-slate-200 focus:outline-none focus:border-[#F5A623]"
-                  />
+                <div className="grid grid-cols-5 gap-2">
+                  {BUILTIN_PROJECT_PHOTOS.map((photo) => (
+                    <button
+                      key={photo.url}
+                      type="button"
+                      onClick={() => setForm({ ...form, image: photo.url })}
+                      className={`rounded-lg overflow-hidden aspect-[4/3] border-2 cursor-pointer ${
+                        form.image === photo.url
+                          ? 'border-[#F5A623]'
+                          : 'border-transparent hover:border-slate-300'
+                      }`}
+                      title={photo.label}
+                    >
+                      <img src={photo.url} alt={photo.label} className="w-full h-full object-cover" />
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-2">
+              <label className="flex items-center gap-2.5 pt-2 cursor-pointer">
                 <input
                   type="checkbox"
-                  id="featuredCheck"
-                  checked={featured}
-                  onChange={(e) => setFeatured(e.target.checked)}
-                  className="rounded text-[#F5A623]"
+                  checked={form.isFeatured}
+                  onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                  className="w-4 h-4 rounded accent-[#0B1F3A]"
                 />
-                <label htmlFor="featuredCheck" className="text-slate-700 font-bold">
-                  Feature this project on the homepage showcase strip
-                </label>
-              </div>
+                <span className="text-xs font-semibold text-[#0B1F3A]">
+                  Highlight this project on the Homepage
+                </span>
+              </label>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded border border-slate-300 font-bold text-slate-600 hover:bg-slate-100"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded bg-[#0B1F3A] hover:bg-[#071528] text-[#F5A623] font-bold uppercase shadow"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#0B1F3A] hover:bg-[#16345C] text-white text-xs font-semibold cursor-pointer"
                 >
-                  Save Project
+                  <Check className="w-4 h-4 text-[#F5A623]" />
+                  <span>{editingId ? 'Save Changes' : 'Add Project'}</span>
                 </button>
               </div>
             </form>

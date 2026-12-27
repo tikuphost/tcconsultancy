@@ -1,12 +1,20 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   PageView,
   ProjectItem,
   BlogPost,
   ChatTag,
   ChatSession,
+  ChatMessage,
   Quotation,
   SystemTelemetry,
+  BrandingConfig,
+  RichHomepageSection,
+  AboutContentData,
+  TeamMember,
+  ServiceDetail,
+  ClientPartner,
+  FaqItem,
 } from '../types';
 import {
   INITIAL_PROJECTS,
@@ -14,7 +22,16 @@ import {
   INITIAL_CHAT_TAGS,
   INITIAL_CHAT_SESSIONS,
   INITIAL_QUOTATIONS,
+  SERVICE_PILLARS,
+  SEED_CLIENTS,
 } from '../data/seedData';
+import { contentApi, enquiriesApi } from '../services/api';
+import {
+  LOCAL_MEDIA,
+  normalizeProjectItem,
+  normalizeBlogPost,
+  resolveArchitecturalImage,
+} from '../utils/mediaAssets';
 
 interface ToastNotice {
   id: string;
@@ -72,10 +89,12 @@ interface AppContextType {
   createChatTag: (name: string, color: string, description?: string) => void;
   updateChatTag: (id: string, updates: Partial<ChatTag>) => void;
   deleteChatTag: (id: string) => void;
+  resetChatData: () => void;
 
   // Quotation actions
   addQuotation: (q: Quotation) => void;
   updateQuotationStatus: (id: string, status: Quotation['status']) => void;
+  updateQuotation: (id: string, updates: Partial<Quotation>) => void;
 
   // Project actions
   addProject: (proj: ProjectItem) => void;
@@ -85,6 +104,46 @@ interface AppContextType {
   // Blog moderation
   updateBlogPostStatus: (id: string, status: BlogPost['status'], feedback?: string) => void;
   addBlogPost: (post: BlogPost) => void;
+
+  // Branding & Logo Management
+  branding: BrandingConfig;
+  updateBranding: (updates: Partial<BrandingConfig>) => Promise<boolean>;
+  resetLogoToDefault: () => Promise<boolean>;
+  resetFaviconToDefault: () => Promise<boolean>;
+
+  // Shared CMS Content Store (Shared across Public Site and Admin Panel)
+  homepageSections: RichHomepageSection[];
+  setHomepageSections: React.Dispatch<React.SetStateAction<RichHomepageSection[]>>;
+  aboutContent: AboutContentData;
+  setAboutContent: React.Dispatch<React.SetStateAction<AboutContentData>>;
+  aboutTeam: TeamMember[];
+  setAboutTeam: React.Dispatch<React.SetStateAction<TeamMember[]>>;
+  servicesContent: ServiceDetail[];
+  setServicesContent: React.Dispatch<React.SetStateAction<ServiceDetail[]>>;
+  clientsContent: ClientPartner[];
+  setClientsContent: React.Dispatch<React.SetStateAction<ClientPartner[]>>;
+  careersJobs: any[];
+  setCareersJobs: React.Dispatch<React.SetStateAction<any[]>>;
+  faqsContent: FaqItem[];
+  setFaqsContent: React.Dispatch<React.SetStateAction<FaqItem[]>>;
+  websiteSettings: Record<string, any>;
+  setWebsiteSettings: React.Dispatch<React.SetStateAction<Record<string, any>>>;
+  navigationConfig: any[];
+  setNavigationConfig: React.Dispatch<React.SetStateAction<any[]>>;
+  footerConfig: any;
+  setFooterConfig: React.Dispatch<React.SetStateAction<any>>;
+  isContentLoading: boolean;
+
+  // Shared CMS Save Actions
+  saveHomepageSections: (sections: RichHomepageSection[]) => Promise<boolean>;
+  saveAboutContent: (content: AboutContentData | { content: AboutContentData; team?: TeamMember[] }, team?: TeamMember[]) => Promise<boolean>;
+  saveServicesContent: (services: ServiceDetail[]) => Promise<boolean>;
+  saveClientsContent: (clients: ClientPartner[]) => Promise<boolean>;
+  saveCareersJobs: (jobs: any[]) => Promise<boolean>;
+  saveFaqsContent: (faqs: FaqItem[]) => Promise<boolean>;
+  saveWebsiteSettings: (settings: Record<string, any>) => Promise<boolean>;
+  saveNavigationConfig: (nav: any, footer?: any) => Promise<boolean>;
+  refreshAllContent: () => Promise<void>;
 
   // Toasts
   toasts: ToastNotice[];
@@ -119,6 +178,327 @@ const safeSetLocalStorage = (key: string, value: any) => {
   }
 };
 
+const normalizeChatSessionItem = (s: any, idx = 0): ChatSession => {
+  const id = s?.id ? String(s.id) : `session-${100 + idx}`;
+  const rawMsgs = Array.isArray(s?.messages) ? s.messages : [];
+  const messages: ChatMessage[] = rawMsgs
+    .filter(Boolean)
+    .map((m: any, mIdx: number) => ({
+      id: m?.id ? String(m.id) : `m-${id}-${mIdx}`,
+      sessionId: id,
+      sender: m?.sender || 'customer',
+      senderName: m?.senderName || (m?.sender === 'customer' ? s?.customerName || 'Inquirer' : 'Staff'),
+      message: typeof m?.message === 'string' ? m.message : String(m?.text || m?.content || ''),
+      timestamp: typeof m?.timestamp === 'string' ? m.timestamp : 'Recent',
+      read: Boolean(m?.read),
+      attachments: Array.isArray(m?.attachments) ? m.attachments.map(String).filter(Boolean) : [],
+    }));
+
+  const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+
+  return {
+    id,
+    contactIdentifier: s?.contactIdentifier || s?.customerEmail || 'inquiry@tcconsultancy.in',
+    customerName: s?.customerName || 'Anonymous Visitor',
+    customerEmail: s?.customerEmail || 'info@tcconsultancy.in',
+    customerCompany: s?.customerCompany || 'Direct Inquirer',
+    customerCountry: s?.customerCountry || 'UAE',
+    status: s?.status || 'open',
+    priority: s?.priority || 'normal',
+    tags: Array.isArray(s?.tags) ? s.tags.filter(Boolean).map(String) : [],
+    adminNotes: s?.adminNotes || s?.staffNotes || '',
+    staffNotes: s?.staffNotes || s?.adminNotes || '',
+    assignedAgent: s?.assignedAgent || 'Eng. Tariq Al-Mansoor',
+    lastActive: s?.lastActive || s?.lastMessageTime || s?.updatedAt || 'Today 09:00 AM',
+    lastMessageText: s?.lastMessageText || lastMsg?.message || 'Inquiry registered',
+    lastMessageTime: s?.lastMessageTime || s?.lastActive || 'Recent',
+    unreadAdminCount: typeof s?.unreadAdminCount === 'number' ? s.unreadAdminCount : 0,
+    unreadStaffCount: typeof s?.unreadStaffCount === 'number' ? s.unreadStaffCount : (s?.unreadAdminCount || 0),
+    unreadCustomerCount: typeof s?.unreadCustomerCount === 'number' ? s.unreadCustomerCount : 0,
+    createdAt: s?.createdAt || new Date().toISOString(),
+    updatedAt: s?.updatedAt || new Date().toISOString(),
+    messages,
+  };
+};
+
+const normalizeServiceItem = (item: any, idx = 0): ServiceDetail => {
+  const fallback = SERVICE_PILLARS.find((s) => s.id === item?.id || s.slug === item?.slug) || SERVICE_PILLARS[idx];
+  const rawStages = Array.isArray(item?.stages) ? item.stages : (fallback?.stages || []);
+  const stages = rawStages.filter(Boolean).map((st: any, sIdx: number) => ({
+    title: st?.title || st?.name || `Stage ${sIdx + 1}`,
+    description: st?.description || st?.summary || '',
+    points: Array.isArray(st?.points)
+      ? st.points.filter(Boolean).map(String)
+      : Array.isArray(st?.activities)
+      ? st.activities.filter(Boolean).map(String)
+      : [],
+  }));
+
+  return {
+    id: item?.id ? String(item.id) : (fallback?.id || `service-${idx + 1}`),
+    slug: item?.slug ? String(item.slug) : (fallback?.slug || `service-${idx + 1}`),
+    title: item?.title || fallback?.title || 'Engineering Service',
+    shortDesc: item?.shortDesc || item?.description || item?.headline || fallback?.shortDesc || '',
+    iconName: item?.iconName || item?.icon || fallback?.iconName || 'Building2',
+    stages,
+  };
+};
+
+const normalizeServicesList = (list: any): ServiceDetail[] => {
+  if (!Array.isArray(list) || list.length === 0) return SERVICE_PILLARS;
+  return list.filter(Boolean).map((item, idx) => normalizeServiceItem(item, idx));
+};
+
+const DEFAULT_BRANDING: BrandingConfig = {
+  siteName: 'TC Consultancy FZC',
+  siteTagline: 'Engineering & Project Management',
+  siteLogoUrl: '',
+  siteLogoDarkUrl: '',
+  siteLogoMobileUrl: '',
+  siteFaviconUrl: '',
+};
+
+const DEFAULT_HOMEPAGE_SECTIONS: RichHomepageSection[] = [
+  {
+    id: 'hero',
+    label: 'Hero Master Section',
+    enabled: true,
+    title: 'ADDING VALUE THROUGH PROFESSIONAL ENGINEERING',
+    subtitle: 'A comprehensive engineering consulting firm delivering design, project management, and commercial management services across the Middle East.',
+    badgeText: 'ENGINEERING EXCELLENCE SINCE 2017',
+    ctaText: 'OUR SERVICES',
+    ctaLink: 'services',
+    imageUrl: LOCAL_MEDIA.heroDubai
+  },
+  {
+    id: 'expertise',
+    label: 'Core Services & Disciplines',
+    enabled: true,
+    title: 'COMPREHENSIVE ENGINEERING CAPABILITIES',
+    subtitle: 'From pre-design feasibility and FIDIC tender bills to on-site project governance and final dispute mitigation.',
+    badgeText: 'DISCIPLINE COVERAGE'
+  },
+  {
+    id: 'metrics',
+    label: 'Performance Metrics & Impact Band',
+    enabled: true,
+    title: 'MEASURABLE TRACK RECORD IN GCC INFRASTRUCTURE',
+    subtitle: 'Over 27 years of chartered commercial governance and structural engineering excellence.',
+    badgeText: 'PORTFOLIO METRICS'
+  },
+  {
+    id: 'clients',
+    label: 'Institutional Clients & Partners',
+    enabled: true,
+    title: 'TRUSTED BY MINISTRIES & LEADING OPERATORS',
+    subtitle: 'Earning and establishing the trust of regional government authorities and blue-chip developers.',
+    badgeText: 'INSTITUTIONAL PARTNERSHIPS'
+  },
+  {
+    id: 'map',
+    label: 'GCC Regional Presence Map',
+    enabled: true,
+    title: 'REGIONAL FOOTPRINT ACROSS THE ARABIAN GULF',
+    subtitle: 'Strategic operations spanning UAE, Kuwait, Qatar, Bahrain, and the Kingdom of Saudi Arabia.',
+    badgeText: 'INTERACTIVE GEOGRAPHY'
+  },
+  {
+    id: 'portfolio',
+    label: 'Delivered Projects Showcase',
+    enabled: true,
+    title: 'SIGNATURE ASSIGNMENTS & COMMERCIAL LANDMARKS',
+    subtitle: 'Representative track record across high-rise residential, aerospace infrastructure, and marine developments.',
+    badgeText: 'CASE STUDIES'
+  },
+  {
+    id: 'iso',
+    label: 'ISO & Accreditations Trust Strip',
+    enabled: true,
+    title: 'ACCREDITED QUALITY MANAGEMENT SYSTEMS',
+    subtitle: 'Strict adherence to ISO 9001:2015, RICS, and AACEI international standards.',
+    badgeText: 'GOVERNANCE & STANDARDS'
+  },
+  {
+    id: 'cta',
+    label: 'Direct Consultation CTA Banner',
+    enabled: true,
+    title: 'COMMISSION AN INDEPENDENT COMMERCIAL AUDIT',
+    subtitle: 'Connect directly with chartered quantity surveyors and principal structural consultants in our Sharjah HQ.',
+    badgeText: 'EXECUTIVE ADVISORY',
+    ctaText: 'REQUEST RFQ PROPOSAL',
+    ctaLink: 'contact'
+  },
+  {
+    id: 'faqs',
+    label: 'Homepage FAQ Accordion',
+    enabled: true,
+    title: 'FREQUENTLY ASKED TECHNICAL QUESTIONS',
+    subtitle: 'Everything you need to know about our engagement terms, FIDIC contracts, and rate matrices.',
+    badgeText: 'FAQ'
+  },
+  {
+    id: 'contact',
+    label: 'Office Inquiries Strip',
+    enabled: true,
+    title: 'SHARJAH AIRPORT INTERNATIONAL FREE ZONE HQ',
+    subtitle: 'Sharjah: +971 6 557 3924 • India: +91 89714 82255 • WhatsApp: +91 8105233700 • Email: info@tcconsultancy.in',
+    badgeText: 'OPERATIONS'
+  }
+];
+
+const DEFAULT_ABOUT_CONTENT: AboutContentData = {
+  headline: 'ADDING VALUE THROUGH PROFESSIONAL INTEGRITY',
+  introText: 'TC Consultancy (Group of Companies) is a comprehensive engineering consulting firm fulfilling client needs in a timely and efficient manner across the GCC region.',
+  directorExperienceYears: '30',
+  directorBio: 'Our Directors have a combined experience of 30 years, which has enriched their knowledge and expertise in the field of construction and infrastructure. Our objective is to earn and establish the trust and goodwill of every patron in order to embark on a long-lasting and mutually beneficial professional relationship with them.',
+  pillar1Title: 'Precision & Rigor',
+  pillar1Desc: 'Uncompromising adherence to detailed bills of quantities, engineering tolerances, and accurate statutory compliance.',
+  pillar2Title: 'Commercial Transparency',
+  pillar2Desc: 'Independent cost governance following RICS standards, protecting client investments against inflated variations.',
+  pillar3Title: 'Sustainable Engineering',
+  pillar3Desc: 'Energy-efficient MEP systems and environmentally conscious structural designs built for Gulf climate realities.'
+};
+
+const DEFAULT_ABOUT_TEAM: TeamMember[] = [
+  {
+    id: 'team-1',
+    name: 'Eng. Tariq Al-Mansoor',
+    role: 'Managing Director & Chartered Surveyor',
+    credentials: 'BSc Civil Eng., MRICS, Chartered Project Professional',
+    bio: 'Over 28 years directing multidisciplinary engineering teams across GCC megaprojects, specialized in FIDIC contract arbitration and commercial feasibility.',
+    image: ''
+  },
+  {
+    id: 'team-2',
+    name: 'Simon K. Davies',
+    role: 'Head of Commercial Management & QS',
+    credentials: 'BSc (Hons) Quantity Surveying, MRICS, AACEI',
+    bio: 'Chartered quantity surveyor with extensive track record in high-rise towers, marine structures, and independent final account reconciliation.',
+    image: ''
+  },
+  {
+    id: 'team-3',
+    name: 'Arch. Noha El-Sayed',
+    role: 'Chief Architect & Design Lead',
+    credentials: 'MArch, RIBA, Certified Sustainable Design Professional',
+    bio: 'Lead architect specializing in pre-design spatial programming, statutory municipality approvals, and climate-responsive commercial designs.',
+    image: ''
+  },
+  {
+    id: 'team-4',
+    name: 'Dr. Farooq Hassan',
+    role: 'Principal Structural & Geotechnical Engineer',
+    credentials: 'PhD Structural Mechanics, CEng, FICE',
+    bio: 'Forensic structural engineering specialist advising on deep marine diaphragm walls, high-rise wind engineering, and seismic risk mitigation.',
+    image: ''
+  }
+];
+
+const DEFAULT_CAREERS_JOBS = [
+  {
+    id: 'job-1',
+    title: 'Senior Quantity Surveyor (MRICS)',
+    department: 'Commercial & Cost Advisory',
+    location: 'Sharjah HQ (SAIF Zone)',
+    type: 'Full-time',
+    experience: '8+ Years',
+    status: 'open',
+    description: 'Chartered surveyor to oversee FIDIC pre-contract BOQ preparation, variation pricing, and monthly contractor valuation certificates.'
+  },
+  {
+    id: 'job-2',
+    title: 'Principal Structural Engineer (PE / CEng)',
+    department: 'Civil & Structural Engineering',
+    location: 'Sharjah HQ / Dubai Site Desk',
+    type: 'Full-time',
+    experience: '10+ Years',
+    status: 'open',
+    description: 'Senior structural engineer experienced in high-rise concrete structures, post-tensioned slabs, and deep foundation systems in the GCC.'
+  },
+  {
+    id: 'job-3',
+    title: 'Senior MEP Design Consultant',
+    department: 'Electro-Mechanical Engineering',
+    location: 'Sharjah HQ',
+    type: 'Full-time',
+    experience: '7+ Years',
+    status: 'open',
+    description: 'Lead engineer for HVAC, life-safety, power distribution, and utility authority approvals (SEWA, DEWA, ADDC).'
+  }
+];
+
+const DEFAULT_FAQS: FaqItem[] = [
+  {
+    id: 'faq-1',
+    category: 'contracts',
+    categoryLabel: 'Contracts & FIDIC',
+    question: 'Which standard forms of building contracts does TC Consultancy administer?',
+    answer: 'TC Consultancy specializes in the administration of the complete FIDIC Suite of Contracts as well as local government standard conditions across the UAE, Saudi Arabia, and Qatar. Our chartered MRICS surveyors routinely act as The Engineer or Employer Representative.',
+    points: [
+      'FIDIC Red Book (Conditions of Contract for Construction)',
+      'FIDIC Yellow Book (Plant & Design-Build Contracts)',
+      'FIDIC White Book (Client / Consultant Model Services Agreement)',
+      'UAE Ministry of Infrastructure & Sharjah Public Works bespoke contracts'
+    ]
+  },
+  {
+    id: 'faq-2',
+    category: 'cost',
+    categoryLabel: 'Cost & Estimating',
+    question: 'How are professional fee proposals structured for engineering & QS services?',
+    answer: 'Fee arrangements are transparent and determined through our standardized engineering rate matrix. Proposals depend on built-up area (sq. ft.), complexity, and engagement duration.',
+    points: [
+      'Percentage of Estimated Construction Cost (standard for multi-year capital developments)',
+      'Lump-Sum Fixed Deliverables (ideal for Concept BoQ, Tender Documentation, and Feasibility)',
+      'Monthly Retainer / Interim Valuations (suited for on-site Resident Supervision and QA/QC inspection)',
+      'Clients can calculate preliminary fee projections instantly using our online RFQ calculator'
+    ]
+  },
+  {
+    id: 'faq-3',
+    category: 'compliance',
+    categoryLabel: 'Authority Approvals',
+    question: 'Is TC Consultancy accredited with UAE government authorities and Civil Defence?',
+    answer: 'Yes. TC Consultancy FZC maintains operational licenses and approvals from the Sharjah Airport International Free Zone (SAIF Zone), Sharjah Municipality, Dubai Development Authority (DDA), and UAE Civil Defence departments. All operating procedures are accredited under ISO 9001:2015 Quality Management standards.'
+  },
+  {
+    id: 'faq-4',
+    category: 'supervision',
+    categoryLabel: 'Site Supervision',
+    question: 'What site governance and QA/QC protocols are implemented during construction?',
+    answer: 'Our resident engineers maintain structured site daily logs, verify material inspection requests (MIR) prior to casting, enforce ISO 9001 quality audits, and witness laboratory testing for concrete cubes, compaction, and weld non-destructive testing (NDT).'
+  }
+];
+
+const DEFAULT_WEBSITE_SETTINGS: Record<string, any> = {
+  site_name: 'TC Consultancy FZC',
+  site_tagline: 'Engineering & Project Management',
+  admin_slug: 'tcdashboard',
+  contact_email: 'info@tcconsultancy.in',
+  contact_phone: '+971 6 557 3924',
+  india_phone: '+91 89714 82255',
+  whatsapp_phone: '+91 8105233700',
+  contact_fax: '+971 6 557 3925',
+  office_address: 'P. O. Box 7970, SAIF Zone, Sharjah, United Arab Emirates',
+};
+
+const applyFaviconToHead = (url?: string) => {
+  if (typeof document === 'undefined') return;
+  try {
+    let link = document.querySelector("link[rel*='icon']") as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    if (url && url.trim()) {
+      link.href = `${url}?v=${Date.now()}`;
+    } else {
+      link.href = '/favicon.svg';
+    }
+  } catch {}
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [page, setPage] = useState<PageView>('home');
   const [selectedServiceSlug, setSelectedServiceSlug] = useState<string | null>(null);
@@ -131,25 +511,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
+  const [branding, setBranding] = useState<BrandingConfig>(() =>
+    safeParseLocalStorage('tc_branding', DEFAULT_BRANDING)
+  );
+
   const [projects, setProjects] = useState<ProjectItem[]>(() =>
-    safeParseLocalStorage('tc_projects', INITIAL_PROJECTS)
+    safeParseLocalStorage('tc_projects', INITIAL_PROJECTS).map((p, idx) => normalizeProjectItem(p, idx))
   );
 
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>(() =>
-    safeParseLocalStorage('tc_blogs', INITIAL_BLOG_POSTS)
+    safeParseLocalStorage('tc_blogs', INITIAL_BLOG_POSTS).map((p, idx) => normalizeBlogPost(p, idx))
   );
 
   const [chatTags, setChatTags] = useState<ChatTag[]>(() =>
     safeParseLocalStorage('tc_chat_tags', INITIAL_CHAT_TAGS)
   );
 
-  const [chatSessions, setChatSessions] = useState<ChatSession[]>(() =>
-    safeParseLocalStorage('tc_chat_sessions', INITIAL_CHAT_SESSIONS)
-  );
+  const [chatSessions, setChatSessions] = useState<ChatSession[]>(() => {
+    const raw = safeParseLocalStorage('tc_chat_sessions', INITIAL_CHAT_SESSIONS);
+    if (!Array.isArray(raw) || raw.length === 0) return INITIAL_CHAT_SESSIONS;
+    return raw.map((s, idx) => normalizeChatSessionItem(s, idx));
+  });
 
   const [quotations, setQuotations] = useState<Quotation[]>(() =>
     safeParseLocalStorage('tc_quotations', INITIAL_QUOTATIONS)
   );
+
+  // Shared CMS Content States
+  const [homepageSections, setHomepageSections] = useState<RichHomepageSection[]>(() =>
+    safeParseLocalStorage('tc_page_sections_home', DEFAULT_HOMEPAGE_SECTIONS)
+  );
+
+  const [aboutContent, setAboutContent] = useState<AboutContentData>(() =>
+    safeParseLocalStorage('tc_page_about_content', DEFAULT_ABOUT_CONTENT)
+  );
+
+  const [aboutTeam, setAboutTeam] = useState<TeamMember[]>(() =>
+    safeParseLocalStorage('tc_page_about_team', DEFAULT_ABOUT_TEAM)
+  );
+
+  const [servicesContent, setServicesContent] = useState<ServiceDetail[]>(() =>
+    normalizeServicesList(safeParseLocalStorage('tc_services_list', SERVICE_PILLARS))
+  );
+
+  const [clientsContent, setClientsContent] = useState<ClientPartner[]>(() =>
+    safeParseLocalStorage('tc_clients_list', SEED_CLIENTS)
+  );
+
+  const [careersJobs, setCareersJobs] = useState<any[]>(() =>
+    safeParseLocalStorage('tc_careers_jobs', DEFAULT_CAREERS_JOBS)
+  );
+
+  const [faqsContent, setFaqsContent] = useState<FaqItem[]>(() =>
+    safeParseLocalStorage('tc_faqs_list', DEFAULT_FAQS)
+  );
+
+  const [websiteSettings, setWebsiteSettings] = useState<Record<string, any>>(() =>
+    safeParseLocalStorage('tc_website_settings', DEFAULT_WEBSITE_SETTINGS)
+  );
+
+  const [navigationConfig, setNavigationConfig] = useState<any[]>([]);
+  const [footerConfig, setFooterConfig] = useState<any>(null);
+  const [isContentLoading, setIsContentLoading] = useState<boolean>(true);
 
   const [activeSessionId, setActiveSessionId] = useState<string>('session-101');
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
@@ -177,7 +600,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     inodesMax: 2000000,
   });
 
-  // Persist state updates to localStorage
+  // Local cache synchronization
   useEffect(() => {
     safeSetLocalStorage('tc_projects', projects);
   }, [projects]);
@@ -198,6 +621,250 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     safeSetLocalStorage('tc_quotations', quotations);
   }, [quotations]);
 
+  useEffect(() => {
+    safeSetLocalStorage('tc_branding', branding);
+    applyFaviconToHead(branding.siteFaviconUrl);
+  }, [branding]);
+
+  useEffect(() => {
+    safeSetLocalStorage('tc_page_sections_home', homepageSections);
+  }, [homepageSections]);
+
+  useEffect(() => {
+    safeSetLocalStorage('tc_page_about_content', aboutContent);
+  }, [aboutContent]);
+
+  useEffect(() => {
+    safeSetLocalStorage('tc_page_about_team', aboutTeam);
+  }, [aboutTeam]);
+
+  useEffect(() => {
+    safeSetLocalStorage('tc_services_list', servicesContent);
+  }, [servicesContent]);
+
+  useEffect(() => {
+    safeSetLocalStorage('tc_clients_list', clientsContent);
+  }, [clientsContent]);
+
+  useEffect(() => {
+    safeSetLocalStorage('tc_careers_jobs', careersJobs);
+  }, [careersJobs]);
+
+  useEffect(() => {
+    safeSetLocalStorage('tc_faqs_list', faqsContent);
+  }, [faqsContent]);
+
+  useEffect(() => {
+    safeSetLocalStorage('tc_website_settings', websiteSettings);
+  }, [websiteSettings]);
+
+  // Comprehensive Refresh of all Published Content from the Shared Backend
+  const refreshAllContent = useCallback(async () => {
+    setIsContentLoading(true);
+    try {
+      const [
+        liveBranding,
+        liveProjects,
+        liveBlogs,
+        liveTags,
+        liveQuotes,
+        liveSections,
+        liveAbout,
+        liveServices,
+        liveClients,
+        liveCareers,
+        liveFaqs,
+        liveSettings,
+        liveNav
+      ] = await Promise.allSettled([
+        contentApi.getBranding(),
+        contentApi.getProjects(),
+        contentApi.getBlogPosts(),
+        contentApi.getChatTags(),
+        enquiriesApi.getQuotations(),
+        contentApi.getPageSections('home'),
+        contentApi.getAboutContent(),
+        contentApi.getServicesContent(),
+        contentApi.getClients(),
+        contentApi.getCareers(),
+        contentApi.getFaqs(),
+        contentApi.getSettings(),
+        contentApi.getNavigationConfig()
+      ]);
+
+      if (liveBranding.status === 'fulfilled' && liveBranding.value) {
+        setBranding((prev) => ({ ...prev, ...liveBranding.value }));
+        if (liveBranding.value.siteFaviconUrl) {
+          applyFaviconToHead(liveBranding.value.siteFaviconUrl);
+        }
+      }
+      if (liveProjects.status === 'fulfilled' && liveProjects.value && liveProjects.value.length > 0) {
+        setProjects(liveProjects.value.map((p: any, idx: number) => normalizeProjectItem(p, idx)));
+      }
+      if (liveBlogs.status === 'fulfilled' && liveBlogs.value && liveBlogs.value.length > 0) {
+        setBlogPosts(liveBlogs.value.map((b: any, idx: number) => normalizeBlogPost(b, idx)));
+      }
+      if (liveTags.status === 'fulfilled' && liveTags.value && liveTags.value.length > 0) {
+        setChatTags(liveTags.value);
+      }
+      if (liveQuotes.status === 'fulfilled' && liveQuotes.value && liveQuotes.value.length > 0) {
+        setQuotations(liveQuotes.value);
+      }
+      if (liveSections.status === 'fulfilled' && liveSections.value && Array.isArray(liveSections.value) && liveSections.value.length > 0) {
+        setHomepageSections(
+          liveSections.value.map((sec: any) =>
+            sec?.id === 'hero'
+              ? { ...sec, imageUrl: resolveArchitecturalImage(sec.imageUrl, 'hero dubai skyline', 0) }
+              : sec
+          )
+        );
+      }
+      if (liveAbout.status === 'fulfilled' && liveAbout.value) {
+        if (liveAbout.value.page_about_content) setAboutContent(liveAbout.value.page_about_content);
+        if (liveAbout.value.page_about_team && Array.isArray(liveAbout.value.page_about_team) && liveAbout.value.page_about_team.length > 0) {
+          setAboutTeam(
+            liveAbout.value.page_about_team.map((m: any) => ({
+              ...m,
+              image: m?.image && !String(m.image).includes('images.unsplash.com') ? String(m.image) : '',
+            }))
+          );
+        }
+      }
+      if (liveServices.status === 'fulfilled' && liveServices.value && Array.isArray(liveServices.value) && liveServices.value.length > 0) {
+        setServicesContent(normalizeServicesList(liveServices.value));
+      }
+      if (liveClients.status === 'fulfilled' && liveClients.value && Array.isArray(liveClients.value) && liveClients.value.length > 0) {
+        setClientsContent(liveClients.value);
+      }
+      if (liveCareers.status === 'fulfilled' && liveCareers.value && Array.isArray(liveCareers.value) && liveCareers.value.length > 0) {
+        setCareersJobs(liveCareers.value);
+      }
+      if (liveFaqs.status === 'fulfilled' && liveFaqs.value && Array.isArray(liveFaqs.value) && liveFaqs.value.length > 0) {
+        setFaqsContent(liveFaqs.value);
+      }
+      if (liveSettings.status === 'fulfilled' && liveSettings.value) {
+        setWebsiteSettings((prev) => ({ ...prev, ...liveSettings.value }));
+      }
+      if (liveNav.status === 'fulfilled' && liveNav.value) {
+        if (liveNav.value.navigation_config) setNavigationConfig(liveNav.value.navigation_config);
+        if (liveNav.value.footer_config) setFooterConfig(liveNav.value.footer_config);
+      }
+    } catch {
+      // Keep existing data on transient network failure
+    } finally {
+      setIsContentLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshAllContent();
+  }, [refreshAllContent]);
+
+  // Shared CMS Save Handlers (Verifies server-side save before claiming success)
+  const saveHomepageSections = async (sections: RichHomepageSection[]): Promise<boolean> => {
+    const ok = await contentApi.savePageSections('home', sections);
+    if (ok) {
+      setHomepageSections(sections);
+      showToast('Homepage sections saved to backend', 'success');
+      return true;
+    }
+    showToast('Failed to save homepage sections to backend', 'error');
+    return false;
+  };
+
+  const saveAboutContent = async (
+    contentOrPayload: AboutContentData | { content: AboutContentData; team?: TeamMember[] },
+    optionalTeam?: TeamMember[]
+  ): Promise<boolean> => {
+    let finalContent: AboutContentData;
+    let targetTeam: TeamMember[];
+
+    if ('content' in contentOrPayload) {
+      finalContent = contentOrPayload.content;
+      targetTeam = contentOrPayload.team || optionalTeam || aboutTeam;
+    } else {
+      finalContent = contentOrPayload;
+      targetTeam = optionalTeam || aboutTeam;
+    }
+
+    const ok = await contentApi.saveAboutContent({ content: finalContent, team: targetTeam });
+    if (ok) {
+      setAboutContent(finalContent);
+      setAboutTeam(targetTeam);
+      showToast('About Us content saved to backend', 'success');
+      return true;
+    }
+    showToast('Failed to save About Us content to backend', 'error');
+    return false;
+  };
+
+  const saveServicesContent = async (services: ServiceDetail[]): Promise<boolean> => {
+    const ok = await contentApi.saveServicesContent(services);
+    if (ok) {
+      setServicesContent(services);
+      showToast('Services published to backend', 'success');
+      return true;
+    }
+    showToast('Failed to save services to backend', 'error');
+    return false;
+  };
+
+  const saveClientsContent = async (clients: ClientPartner[]): Promise<boolean> => {
+    const ok = await contentApi.saveClients(clients);
+    if (ok) {
+      setClientsContent(clients);
+      showToast('Clients directory published to backend', 'success');
+      return true;
+    }
+    showToast('Failed to save clients to backend', 'error');
+    return false;
+  };
+
+  const saveCareersJobs = async (jobs: any[]): Promise<boolean> => {
+    const ok = await contentApi.saveCareers(jobs);
+    if (ok) {
+      setCareersJobs(jobs);
+      showToast('Job openings published to backend', 'success');
+      return true;
+    }
+    showToast('Failed to save job openings to backend', 'error');
+    return false;
+  };
+
+  const saveFaqsContent = async (faqs: FaqItem[]): Promise<boolean> => {
+    const ok = await contentApi.saveFaqs(faqs);
+    if (ok) {
+      setFaqsContent(faqs);
+      showToast('FAQs published to backend', 'success');
+      return true;
+    }
+    showToast('Failed to save FAQs to backend', 'error');
+    return false;
+  };
+
+  const saveWebsiteSettings = async (settings: Record<string, any>): Promise<boolean> => {
+    const ok = await contentApi.saveSettings(settings);
+    if (ok) {
+      setWebsiteSettings((prev) => ({ ...prev, ...settings }));
+      showToast('Website settings saved to backend', 'success');
+      return true;
+    }
+    showToast('Failed to save settings to backend', 'error');
+    return false;
+  };
+
+  const saveNavigationConfig = async (nav: any, footer?: any): Promise<boolean> => {
+    const ok = await contentApi.saveNavigationConfig({ navigation: nav, footer: footer || footerConfig });
+    if (ok) {
+      if (nav) setNavigationConfig(nav);
+      if (footer) setFooterConfig(footer);
+      showToast('Navigation published to backend', 'success');
+      return true;
+    }
+    showToast('Failed to save navigation to backend', 'error');
+    return false;
+  };
+
   const showToast = (message: string, type: 'success' | 'info' | 'warning' | 'error' = 'info') => {
     const id = Date.now().toString() + Math.random();
     setToasts((prev) => [...prev, { id, message, type }]);
@@ -210,12 +877,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // Scroll to top on page navigation
-  const navigateToPage = (newPage: PageView) => {
+  // Memoized navigation handler synced with browser URL history so menu clicks work reliably
+  const navigateToPage = useCallback((newPage: PageView) => {
     setPage(newPage);
     setSelectedPostSlug(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+    setIsAdminMode(false);
+    if (typeof window !== 'undefined') {
+      const targetPath = newPage === 'home' ? '/' : `/${newPage}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ page: newPage }, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
   // Customer Chat Send
   const sendCustomerMessage = (
@@ -517,10 +1191,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deleteTag(id);
   };
 
+  const resetChatData = () => {
+    try {
+      localStorage.removeItem('tc_chat_sessions');
+      localStorage.removeItem('tc_chat_tags');
+    } catch {}
+    setChatSessions(INITIAL_CHAT_SESSIONS);
+    setChatTags(INITIAL_CHAT_TAGS);
+    setActiveSessionId('session-101');
+    showToast('Chat sessions & routing tags reset to initial defaults', 'success');
+  };
+
   // Quotation Management
   const addQuotation = (q: Quotation) => {
     setQuotations((prev) => [q, ...prev]);
     showToast(`RFQ ${q.rfqNumber} registered successfully!`, 'success');
+    enquiriesApi.submitQuotation(q).catch(() => {});
   };
 
   const updateQuotationStatus = (id: string, status: Quotation['status']) => {
@@ -528,30 +1214,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map((q) => (q.id === id ? { ...q, status } : q))
     );
     showToast(`RFQ status updated to ${status}`, 'info');
+    enquiriesApi.updateStatus(id, status).catch(() => {});
+  };
+
+  const updateQuotation = (id: string, updates: Partial<Quotation>) => {
+    setQuotations((prev) =>
+      prev.map((q) => (q.id === id ? { ...q, ...updates } : q))
+    );
+    showToast(`Quotation updated`, 'success');
+    enquiriesApi.updateQuotation({ id, ...updates }).catch(() => {});
   };
 
   // Project Management
   const addProject = (proj: ProjectItem) => {
     setProjects((prev) => [proj, ...prev]);
     showToast(`Project "${proj.name}" added to catalog`, 'success');
+    contentApi.saveProject(proj).catch(() => {});
   };
 
   const updateProject = (id: string, updates: Partial<ProjectItem>) => {
-    setProjects((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...updates } : p))
-    );
+    setProjects((prev) => {
+      const updated = prev.map((p) => (p.id === id ? { ...p, ...updates } : p));
+      const target = updated.find((p) => p.id === id);
+      if (target) contentApi.saveProject(target).catch(() => {});
+      return updated;
+    });
     showToast('Project updated', 'info');
   };
 
   const deleteProject = (id: string) => {
     setProjects((prev) => prev.filter((p) => p.id !== id));
     showToast('Project removed', 'info');
+    contentApi.deleteProject(id).catch(() => {});
   };
 
   // Blog Moderation
   const updateBlogPostStatus = (id: string, status: BlogPost['status'], feedback?: string) => {
-    setBlogPosts((prev) =>
-      prev.map((b) =>
+    setBlogPosts((prev) => {
+      const updated = prev.map((b) =>
         b.id === id
           ? {
               ...b,
@@ -560,14 +1260,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               publishedAt: status === 'published' ? new Date().toISOString().split('T')[0] : b.publishedAt,
             }
           : b
-      )
-    );
+      );
+      const target = updated.find((b) => b.id === id);
+      if (target) contentApi.saveBlogPost(target).catch(() => {});
+      return updated;
+    });
     showToast(`Article status updated to ${status}`, 'info');
   };
 
   const addBlogPost = (post: BlogPost) => {
     setBlogPosts((prev) => [post, ...prev]);
     showToast(`Article "${post.title}" published`, 'success');
+    contentApi.saveBlogPost(post).catch(() => {});
+  };
+
+  const updateBranding = async (updates: Partial<BrandingConfig>): Promise<boolean> => {
+    const updated = { ...branding, ...updates, brandingUpdatedAt: new Date().toISOString() };
+    setBranding(updated);
+    if (updates.siteFaviconUrl !== undefined) {
+      applyFaviconToHead(updates.siteFaviconUrl);
+    }
+    const res = await contentApi.saveBranding(updates);
+    return res.success;
+  };
+
+  const resetLogoToDefault = async (): Promise<boolean> => {
+    return await updateBranding({
+      siteLogoUrl: '',
+      siteLogoDarkUrl: '',
+      siteLogoMobileUrl: '',
+    });
+  };
+
+  const resetFaviconToDefault = async (): Promise<boolean> => {
+    applyFaviconToHead('');
+    return await updateBranding({
+      siteFaviconUrl: '',
+    });
   };
 
   const toast = toasts.length > 0 ? {
@@ -618,13 +1347,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createChatTag,
         updateChatTag,
         deleteChatTag,
+        resetChatData,
         addQuotation,
         updateQuotationStatus,
+        updateQuotation,
         addProject,
         updateProject,
         deleteProject,
         updateBlogPostStatus,
         addBlogPost,
+        branding,
+        updateBranding,
+        resetLogoToDefault,
+        resetFaviconToDefault,
+        // Shared CMS Content Store
+        homepageSections,
+        setHomepageSections,
+        aboutContent,
+        setAboutContent,
+        aboutTeam,
+        setAboutTeam,
+        servicesContent,
+        setServicesContent,
+        clientsContent,
+        setClientsContent,
+        careersJobs,
+        setCareersJobs,
+        faqsContent,
+        setFaqsContent,
+        websiteSettings,
+        setWebsiteSettings,
+        navigationConfig,
+        setNavigationConfig,
+        footerConfig,
+        setFooterConfig,
+        isContentLoading,
+        // Shared CMS Save Actions
+        saveHomepageSections,
+        saveAboutContent,
+        saveServicesContent,
+        saveClientsContent,
+        saveCareersJobs,
+        saveFaqsContent,
+        saveWebsiteSettings,
+        saveNavigationConfig,
+        refreshAllContent,
         toasts,
         showToast,
         removeToast,

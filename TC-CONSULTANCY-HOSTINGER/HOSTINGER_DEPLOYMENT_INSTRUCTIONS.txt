@@ -1,0 +1,49 @@
+================================================================================
+TC CONSULTANCY FZC — HOSTINGER BUSINESS SHARED HOSTING DEPLOYMENT
+Production Domain: https://tcconsultancy.in/
+================================================================================
+
+HOW TO DEPLOY TO HOSTINGER:
+
+1. Log into your Hostinger hPanel (https://hpanel.hostinger.com).
+2. Go to: Websites -> Manage -> Databases -> Management.
+   - Create a new MySQL Database (e.g. u123456789_tcprod) and User (e.g. u123456789_tcuser).
+   - Save the Database Name, Username, and Password.
+
+3. Open File Manager:
+   - Go to: Websites -> Manage -> File Manager.
+   - Navigate into: public_html/
+   - Note: Enable "Show Hidden Files" in File Manager settings to ensure .htaccess is visible.
+
+4. Upload the CONTENTS of this "TC-CONSULTANCY-HOSTINGER" folder directly into public_html/:
+   - Select all files and folders INSIDE this directory:
+     * index.html
+     * .htaccess
+     * install.php
+     * database.sql
+     * robots.txt
+     * sitemap.xml
+     * favicon.svg
+     * assets/
+     * api/
+     * uploads/
+   - Upload them directly into public_html/ (NOT inside a subfolder).
+
+5. Complete the 1-minute Web Setup:
+   - Open your browser and visit:
+     https://tcconsultancy.in/install.php
+   - Enter your Hostinger MySQL Database Name, Username, and Password.
+   - Enter your Super Administrator username, email, and strong password with confirmation.
+   - Choose or accept the generated private Admin URL Slug (e.g. tc-ctrl-xxxx).
+   - Click "Install TC Consultancy & Secure Portal".
+
+6. Security & Admin Access:
+   - Website is live at: https://tcconsultancy.in/
+   - Access the hidden Admin Portal at your configured private URL:
+     https://tcconsultancy.in/<your-private-slug>/
+   - The public website does NOT display any visible links to the admin portal.
+   - You can manage website logos, favicons, and update the private access slug in the "Branding & Identity" tab.
+   - For password recovery on existing installs, refer to ADMIN_RECOVERY_GUIDE.md.
+   - Test system health at: https://tcconsultancy.in/api/health.php
+
+================================================================================

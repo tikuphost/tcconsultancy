@@ -3,6 +3,16 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig, Plugin} from 'vite';
+import {devCmsMiddleware} from './scripts/dev-cms-middleware.js';
+
+function devCmsPlugin(): Plugin {
+  return {
+    name: 'vite-plugin-dev-cms-backend',
+    configureServer(server) {
+      server.middlewares.use(devCmsMiddleware);
+    },
+  };
+}
 
 // LINT.IfChange(aistudio_media_plugin)
 function aistudioMediaPlugin(): Plugin {
@@ -74,13 +84,14 @@ const getBase = () => {
     }
     return `/${repo}/`;
   }
-  return './';
+  // Default for Hostinger public_html root hosting and standard web servers
+  return '/';
 };
 
 export default defineConfig(() => {
   return {
     base: getBase(),
-    plugins: [react(), tailwindcss(), aistudioMediaPlugin()],
+    plugins: [react(), tailwindcss(), aistudioMediaPlugin(), devCmsPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

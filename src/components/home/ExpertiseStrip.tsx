@@ -1,4 +1,5 @@
 import React from 'react';
+import { EXPERTISE_ITEMS } from '../../data/seedData';
 import { useApp } from '../../context/AppContext';
 import {
   Building2,
@@ -7,108 +8,130 @@ import {
   Zap,
   Ruler,
   ShieldCheck,
-  ChevronRight,
+  ArrowUpRight,
+  ArrowRight,
 } from 'lucide-react';
+import { RichHomepageSection } from '../../types';
 
-export const ExpertiseStrip: React.FC = () => {
-  const { setPage, setSelectedServiceSlug } = useApp();
+const iconMap: Record<string, React.ReactNode> = {
+  Building2: <Building2 className="w-5 h-5" />,
+  Compass: <Compass className="w-5 h-5" />,
+  Calculator: <Calculator className="w-5 h-5" />,
+  Zap: <Zap className="w-5 h-5" />,
+  Ruler: <Ruler className="w-5 h-5" />,
+  ShieldCheck: <ShieldCheck className="w-5 h-5" />,
+};
 
-  const services = [
-    {
-      id: 'design',
-      title: 'DESIGN CONSULTANCY',
-      desc: 'Sustainable, profitable and economical built environments from architectural brief to statutory permit.',
-      icon: Building2,
-      slug: 'design-consultancy',
-    },
-    {
-      id: 'project-mgmt',
-      title: 'PROJECT MANAGEMENT',
-      desc: 'End-to-end delivery from site survey to handover, ensuring coordination and quality control.',
-      icon: Compass,
-      slug: 'project-management',
-    },
-    {
-      id: 'commercial',
-      title: 'COMMERCIAL MANAGEMENT',
-      desc: 'Systematic cost control, preliminary estimates, value engineering and variation pricing.',
-      icon: Calculator,
-      slug: 'commercial-management',
-    },
-    {
-      id: 'structural-mep',
-      title: 'STRUCTURAL & MEP',
-      desc: 'Detailed engineering design, life-safety, power distribution and statutory municipal approvals.',
-      icon: Zap,
-      slug: 'design-consultancy',
-    },
-    {
-      id: 'qs',
-      title: 'QUANTITY SURVEYING',
-      desc: 'Accurate budgets, POMI/CESMM BOQs, interim valuation certificates and final accounts.',
-      icon: Ruler,
-      slug: 'commercial-management',
-    },
-    {
-      id: 'sustainability',
-      title: 'SUSTAINABILITY & QA',
-      desc: 'ISO 9001 certified quality assurance systems forming the cornerstone of our practice.',
-      icon: ShieldCheck,
-      slug: 'procurement-strategy',
-    },
-  ];
+interface ExpertiseStripProps {
+  sectionConfig?: RichHomepageSection;
+}
 
-  const handleCardClick = (slug: string) => {
+export const ExpertiseStrip: React.FC<ExpertiseStripProps> = ({ sectionConfig }) => {
+  const { setPage, setSelectedServiceSlug, servicesContent } = useApp();
+
+  const items =
+    servicesContent && servicesContent.length > 0
+      ? [
+          ...servicesContent.map((s) => ({
+            id: s.id,
+            slug: s.slug,
+            title: s.title,
+            desc: s.shortDesc,
+            icon: s.iconName || 'Building2',
+          })),
+          ...EXPERTISE_ITEMS.filter(
+            (seed) =>
+              !servicesContent.some(
+                (live) =>
+                  live.id === seed.id ||
+                  live.title.toLowerCase().includes(seed.title.toLowerCase().split(' ')[0])
+              )
+          ).map((seed) => ({
+            id: seed.id,
+            slug: seed.id === 'qs' ? 'commercial-management' : 'design-consultancy',
+            title: seed.title.replace(/\b\w+/g, (w) => w.charAt(0) + w.slice(1).toLowerCase()).replace('Mep', 'MEP').replace('Qa', 'QA'),
+            desc: seed.desc,
+            icon: seed.icon,
+          })),
+        ].slice(0, 6)
+      : EXPERTISE_ITEMS.map((seed) => ({
+          id: seed.id,
+          slug: 'design-consultancy',
+          title: seed.title,
+          desc: seed.desc,
+          icon: seed.icon,
+        }));
+
+  const handleOpenDiscipline = (slug: string) => {
     setSelectedServiceSlug(slug);
     setPage('services');
   };
 
   return (
-    <section className="py-16 sm:py-20 bg-white border-b border-[#E3E6EB]">
+    <section className="py-20 lg:py-28 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Centered Section Label & Headline */}
-        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-          <span className="text-[#F5A623] text-xs font-extrabold tracking-widest uppercase font-mono block mb-2">
-            WHAT WE DO
-          </span>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#0B1F3A] tracking-tight uppercase font-heading">
-            EXPERTISE THAT BUILDS TOMORROW
-          </h2>
-          <div className="w-12 h-1 bg-[#F5A623] mx-auto mt-4 rounded-full" />
+        {/* Section Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-14">
+          <div className="max-w-2xl">
+            <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#B87308] mb-3">
+              <span className="w-6 h-[2px] bg-[#F5A623]" />
+              <span>{sectionConfig?.badgeText || 'Core Engineering Disciplines'}</span>
+            </div>
+            <h2 className="font-heading text-3xl sm:text-4xl font-bold text-[#0B1F3A] tracking-tight leading-[1.15]">
+              {sectionConfig?.title || 'Comprehensive Engineering & Commercial Capabilities'}
+            </h2>
+          </div>
+
+          <div className="lg:max-w-md space-y-3">
+            <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed">
+              {sectionConfig?.subtitle ||
+                'From pre-design feasibility and RICS bills of quantities to resident site supervision and final account resolution.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setPage('services')}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B1F3A] hover:text-[#B87308] transition-colors cursor-pointer"
+            >
+              <span>View all engineering services</span>
+              <ArrowRight className="w-4 h-4 text-[#F5A623]" />
+            </button>
+          </div>
         </div>
 
-        {/* Row of 6 Icon Columns (Responsive: 1 col on mobile, 2 on sm, 3 on md, 6 on lg) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 lg:gap-4">
-          {services.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.id}
-                onClick={() => handleCardClick(item.slug)}
-                className="group flex flex-col items-center text-center p-4 rounded-lg hover:bg-[#F5F6F8] transition-all duration-200 cursor-pointer border border-transparent hover:border-slate-200"
-              >
-                {/* Thin Outline Icon matching reference */}
-                <div className="w-14 h-14 rounded-full flex items-center justify-center mb-4 text-[#0B1F3A] group-hover:text-[#F5A623] transition-colors">
-                  <Icon className="w-8 h-8 stroke-[1.5]" />
+        {/* Clean Hairline 3x2 Capability Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {items.map((item, idx) => (
+            <button
+              key={`${item.id}-${idx}`}
+              type="button"
+              onClick={() => handleOpenDiscipline(item.slug)}
+              className="group text-left bg-white hover:bg-[#0B1F3A] border border-slate-200/90 hover:border-[#0B1F3A] rounded-xl p-7 transition-all duration-300 flex flex-col justify-between min-h-[230px] shadow-[0_1px_2px_rgba(11,31,58,0.03)] hover:shadow-xl cursor-pointer"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-6">
+                  <div className="w-11 h-11 rounded-lg bg-[#F8FAFC] group-hover:bg-white/10 border border-slate-200/80 group-hover:border-white/15 flex items-center justify-center text-[#0B1F3A] group-hover:text-[#F5A623] transition-colors">
+                    {iconMap[item.icon] || <Building2 className="w-5 h-5" />}
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-slate-400 group-hover:text-[#F5A623] tabular-nums transition-colors">
+                    0{idx + 1}
+                  </span>
                 </div>
 
-                {/* Column Title */}
-                <h3 className="text-xs sm:text-[13px] font-extrabold text-[#0B1F3A] uppercase tracking-wide mb-2 min-h-[36px] flex items-center justify-center">
+                <h3 className="font-heading text-lg font-bold text-[#0B1F3A] group-hover:text-white leading-snug mb-2.5 transition-colors">
                   {item.title}
                 </h3>
 
-                {/* Micro Description */}
-                <p className="text-xs text-[#5A6678] leading-relaxed mb-3">
+                <p className="text-sm text-slate-600 group-hover:text-slate-300 leading-relaxed line-clamp-3 transition-colors">
                   {item.desc}
                 </p>
-
-                {/* Subtle affordance */}
-                <span className="mt-auto text-[11px] font-bold text-[#F5A623] opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-0.5">
-                  Explore <ChevronRight className="w-3 h-3" />
-                </span>
               </div>
-            );
-          })}
+
+              <div className="mt-6 pt-4 border-t border-slate-100 group-hover:border-white/10 flex items-center justify-between text-xs font-semibold text-[#0B1F3A] group-hover:text-[#F5A623] transition-colors">
+                <span>Explore methodology</span>
+                <ArrowUpRight className="w-4 h-4 transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+              </div>
+            </button>
+          ))}
         </div>
       </div>
     </section>

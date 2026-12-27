@@ -1,164 +1,160 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ProjectItem } from '../../types';
 import {
   Search,
-  Filter,
   MapPin,
-  Building,
-  Calendar,
-  X,
-  ArrowUpDown,
   LayoutGrid,
   Table as TableIcon,
+  X,
+  Building2,
+  Briefcase,
   CheckCircle2,
-  Clock,
-  ExternalLink,
+  ArrowUpRight,
+  Calendar,
 } from 'lucide-react';
+import {
+  formatProjectValueFull,
+  formatProjectValueShort,
+  resolveArchitecturalImage,
+} from '../../utils/mediaAssets';
 
 export const ProjectsPage: React.FC = () => {
-  const { projects, selectedProjectId, setSelectedProjectId } = useApp();
-
+  const { projects, selectedProjectId, setSelectedProjectId, setIsQuoteModalOpen } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
-  const [serviceFilter, setServiceFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
-  const [activeModalProject, setActiveModalProject] = useState<ProjectItem | null>(null);
+  const [selectedSector, setSelectedSector] = useState<string>('ALL');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  // If navigated with selectedProjectId, open modal
-  React.useEffect(() => {
+  useEffect(() => {
     if (selectedProjectId) {
-      const match = projects.find((p) => p.id === selectedProjectId);
-      if (match) setActiveModalProject(match);
+      const found = projects.find((p) => p.id === selectedProjectId);
+      if (found) setActiveProject(found);
+      setSelectedProjectId(null);
     }
-  }, [selectedProjectId, projects]);
+  }, [selectedProjectId, projects, setSelectedProjectId]);
 
-  // Unique service types
-  const serviceOptions = useMemo(() => {
-    const list = Array.from(new Set(projects.map((p) => p.service)));
-    return ['all', ...list];
-  }, [projects]);
-
-  // Unique categories
-  const categoryOptions = useMemo(() => {
-    const list = Array.from(new Set(projects.map((p) => p.category)));
-    return ['all', ...list];
-  }, [projects]);
-
-  // Filtered projects
-  const filteredProjects = useMemo(() => {
-    return projects.filter((p) => {
-      const matchesSearch =
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.client.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.consultant.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.location.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchesService = serviceFilter === 'all' || p.service === serviceFilter;
-      const matchesCategory = categoryFilter === 'all' || p.category === categoryFilter;
-      const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
-
-      return matchesSearch && matchesService && matchesCategory && matchesStatus;
+  const sectors = useMemo(() => {
+    const set = new Set<string>(['ALL']);
+    projects.forEach((p) => {
+      if (p.category) set.add(String(p.category));
     });
-  }, [projects, searchQuery, serviceFilter, categoryFilter, statusFilter]);
+    return Array.from(set);
+  }, [projects]);
+
+  const filteredProjects = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return projects.filter((p) => {
+      const matchesSector = selectedSector === 'ALL' || p.category === selectedSector;
+      if (!matchesSector) return false;
+      if (!q) return true;
+      return (
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.client || '').toLowerCase().includes(q) ||
+        (p.consultant || '').toLowerCase().includes(q) ||
+        (p.location || '').toLowerCase().includes(q) ||
+        (p.service || '').toLowerCase().includes(q)
+      );
+    });
+  }, [projects, searchQuery, selectedSector]);
 
   return (
-    <div className="bg-[#F8FAFC]">
-      {/* Header Banner */}
-      <section className="bg-[#0B1F3A] text-white py-16 sm:py-20 border-b border-slate-800">
+    <div className="bg-white min-h-screen">
+      {/* Page Header */}
+      <section className="bg-[#0B1F3A] text-white py-16 lg:py-20 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <span className="text-[#F5A623] text-xs font-extrabold tracking-widest uppercase font-mono block mb-2">
-            DELIVERED PORTFOLIO
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight uppercase leading-tight font-heading mb-4">
-            PROJECTS COMPLETED & UNDERWAY
-          </h1>
-          <p className="text-slate-300 text-base sm:text-lg max-w-3xl leading-relaxed">
-            A comprehensive record of landmark assignments across the United Arab Emirates, State of
-            Kuwait, State of Qatar, and Kingdom of Bahrain.
-          </p>
+          <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#F5A623] mb-3">
+            <span className="w-6 h-[2px] bg-[#F5A623]" />
+            <span>GCC Project Register</span>
+          </div>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-3xl">
+              <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight leading-tight">
+                Delivered Projects &amp; Commissions
+              </h1>
+              <p className="text-slate-300 text-sm sm:text-base mt-3 leading-relaxed">
+                Independent cost consultancy, architectural &amp; MEP design, and FIDIC project management across supertall towers, ministries, universities, and industrial facilities.
+              </p>
+            </div>
+            <div className="flex items-center gap-6 shrink-0 text-sm">
+              <div>
+                <div className="font-heading text-2xl font-bold text-white tabular-nums">
+                  {projects.length}
+                </div>
+                <div className="text-xs text-slate-400">Listed Commissions</div>
+              </div>
+              <div className="w-[1px] h-10 bg-white/15" />
+              <div>
+                <div className="font-heading text-2xl font-bold text-[#F5A623] tabular-nums">
+                  AED 3.5B+
+                </div>
+                <div className="text-xs text-slate-400">Aggregate Value</div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Filter and Control Bar */}
-      <section className="sticky top-[69px] z-30 bg-white border-b border-[#E3E6EB] py-4 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
-            {/* Search Input */}
-            <div className="relative w-full lg:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search by project, client, or consultant..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-lg border border-[#E3E6EB] text-xs text-[#0B1F3A] focus:outline-none focus:border-[#F5A623] transition-colors"
-              />
-              {searchQuery && (
+      {/* Filter & Search Toolbar */}
+      <section className="sticky top-[76px] z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            {/* Sector Tabs */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
+              {sectors.map((sector) => (
                 <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  key={sector}
+                  type="button"
+                  onClick={() => setSelectedSector(sector)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    selectedSector === sector
+                      ? 'bg-[#0B1F3A] text-white'
+                      : 'bg-slate-100 text-slate-600 hover:text-[#0B1F3A] hover:bg-slate-200/70'
+                  }`}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  {sector === 'ALL' ? `All Sectors (${projects.length})` : sector}
                 </button>
-              )}
+              ))}
             </div>
 
-            {/* Dropdown Filters */}
-            <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-              {/* Service Select */}
-              <select
-                value={serviceFilter}
-                onChange={(e) => setServiceFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-[#E3E6EB] text-xs font-semibold text-[#0B1F3A] bg-white focus:outline-none focus:border-[#F5A623]"
-              >
-                <option value="all">All Services</option>
-                {serviceOptions
-                  .filter((s) => s !== 'all')
-                  .map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-              </select>
+            {/* Search + View Toggle */}
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search project, client, city..."
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A] focus:bg-white"
+                />
+              </div>
 
-              {/* Status Select */}
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-[#E3E6EB] text-xs font-semibold text-[#0B1F3A] bg-white focus:outline-none focus:border-[#F5A623]"
-              >
-                <option value="all">All Statuses</option>
-                <option value="completed">Completed</option>
-                <option value="in_progress">In Progress</option>
-              </select>
-
-              {/* View Switcher Toggle */}
-              <div className="flex items-center rounded-lg border border-[#E3E6EB] p-0.5 bg-slate-100 ml-auto">
+              <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
                 <button
-                  onClick={() => setViewMode('table')}
-                  className={`p-1.5 rounded text-xs font-bold flex items-center gap-1 transition ${
-                    viewMode === 'table'
-                      ? 'bg-white text-[#0B1F3A] shadow-xs'
-                      : 'text-slate-500 hover:text-[#0B1F3A]'
-                  }`}
-                  title="Table View"
-                >
-                  <TableIcon className="w-4 h-4" />
-                  <span className="hidden sm:inline">Table</span>
-                </button>
-                <button
+                  type="button"
                   onClick={() => setViewMode('grid')}
-                  className={`p-1.5 rounded text-xs font-bold flex items-center gap-1 transition ${
+                  aria-label="Grid view"
+                  className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                     viewMode === 'grid'
                       ? 'bg-white text-[#0B1F3A] shadow-xs'
                       : 'text-slate-500 hover:text-[#0B1F3A]'
                   }`}
-                  title="Grid Cards"
                 >
                   <LayoutGrid className="w-4 h-4" />
-                  <span className="hidden sm:inline">Grid</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  aria-label="Table register view"
+                  className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                    viewMode === 'table'
+                      ? 'bg-white text-[#0B1F3A] shadow-xs'
+                      : 'text-slate-500 hover:text-[#0B1F3A]'
+                  }`}
+                >
+                  <TableIcon className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -166,114 +162,133 @@ export const ProjectsPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Projects List Display */}
-      <section className="py-12">
+      {/* Portfolio Listing */}
+      <section className="py-12 lg:py-16 bg-[#F8FAFC]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mb-4 text-xs text-slate-500 font-medium flex justify-between items-center">
-            <span>
-              Displaying <strong className="text-[#0B1F3A]">{filteredProjects.length}</strong> of{' '}
-              {projects.length} verified projects
-            </span>
-            {(serviceFilter !== 'all' || statusFilter !== 'all' || searchQuery) && (
-              <button
-                onClick={() => {
-                  setSearchQuery('');
-                  setServiceFilter('all');
-                  setStatusFilter('all');
-                }}
-                className="text-amber-600 hover:underline font-semibold"
-              >
-                Clear all filters
-              </button>
-            )}
-          </div>
-
           {filteredProjects.length === 0 ? (
-            <div className="bg-white rounded-xl border border-[#E3E6EB] p-12 text-center">
-              <Building className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-[#0B1F3A] mb-1">No matching projects found</h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
-                Try loosening your search terms or filter selection.
+            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
+              <Building2 className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+              <h3 className="font-heading text-lg font-bold text-[#0B1F3A]">
+                No matching projects found
+              </h3>
+              <p className="text-sm text-slate-500 mt-1">
+                Try clearing your search filter or selecting another sector.
               </p>
               <button
+                type="button"
                 onClick={() => {
                   setSearchQuery('');
-                  setServiceFilter('all');
-                  setStatusFilter('all');
+                  setSelectedSector('ALL');
                 }}
-                className="px-4 py-2 bg-[#0B1F3A] text-white text-xs font-bold rounded"
+                className="mt-4 px-4 py-2 rounded-lg bg-[#0B1F3A] text-white text-xs font-semibold cursor-pointer"
               >
-                Reset Search Filters
+                Reset Filters
               </button>
             </div>
-          ) : viewMode === 'table' ? (
-            /* Interactive Filterable Table matching specification table */
-            <div className="bg-white rounded-xl border border-[#E3E6EB] overflow-hidden shadow-xs">
+          ) : viewMode === 'grid' ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredProjects.map((project, idx) => {
+                const imgSrc = resolveArchitecturalImage(
+                  project.image,
+                  `${project.name} ${project.category} ${project.client}`,
+                  idx
+                );
+                const hasFailed = failedImages[project.id];
+
+                return (
+                  <article
+                    key={project.id}
+                    onClick={() => setActiveProject(project)}
+                    className="group bg-white border border-slate-200/90 hover:border-[#0B1F3A]/40 rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300 flex flex-col cursor-pointer"
+                  >
+                    <div className="relative aspect-[4/3] bg-[#0B1F3A] overflow-hidden">
+                      {!hasFailed ? (
+                        <img
+                          src={imgSrc}
+                          alt={project.name}
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedImages((prev) => ({ ...prev, [project.id]: true }))
+                          }
+                          className="w-full h-full object-cover object-[center_20%] group-hover:scale-105 transition-transform duration-700"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-[#0B1F3A] text-slate-400">
+                          <Building2 className="w-8 h-8 text-[#F5A623]" />
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#071528]/75 via-transparent to-transparent" />
+                      <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-white text-xs">
+                        <span className="flex items-center gap-1 truncate">
+                          <MapPin className="w-3.5 h-3.5 text-[#F5A623] shrink-0" />
+                          <span className="truncate">{project.location}</span>
+                        </span>
+                        <span className="font-heading font-bold text-[#F5A623] tabular-nums shrink-0 ml-2">
+                          {formatProjectValueShort(project.value)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-5 flex-1 flex flex-col justify-between">
+                      <div>
+                        <div className="text-[11px] font-medium text-slate-500 mb-1.5">
+                          {project.category} · {project.service}
+                        </div>
+                        <h3 className="font-heading text-base font-bold text-[#0B1F3A] group-hover:text-[#16345C] leading-snug mb-2">
+                          {project.name}
+                        </h3>
+                        <p className="text-xs text-slate-600 line-clamp-2">
+                          {project.description || `Commissioned by ${project.client} in collaboration with ${project.consultant}.`}
+                        </p>
+                      </div>
+
+                      <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs">
+                        <span className="text-slate-600 font-medium truncate pr-2">
+                          {project.client}
+                        </span>
+                        <span className="text-[#0B1F3A] font-semibold inline-flex items-center gap-1 shrink-0 group-hover:text-[#B87308]">
+                          Details
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#0B1F3A] text-white font-extrabold uppercase tracking-wider">
-                      <th className="py-3.5 px-4">Project</th>
-                      <th className="py-3.5 px-4">Service</th>
-                      <th className="py-3.5 px-4">Client</th>
-                      <th className="py-3.5 px-4">Project Value</th>
-                      <th className="py-3.5 px-4">Consultant</th>
-                      <th className="py-3.5 px-4 text-center">Action</th>
+                    <tr className="bg-[#0B1F3A] text-white text-[11px] uppercase tracking-wider">
+                      <th className="py-3.5 px-5 font-semibold">Project Assignment</th>
+                      <th className="py-3.5 px-4 font-semibold">Client</th>
+                      <th className="py-3.5 px-4 font-semibold">Scope of Service</th>
+                      <th className="py-3.5 px-4 font-semibold">Location</th>
+                      <th className="py-3.5 px-5 font-semibold text-right">Est. Value</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                    {filteredProjects.map((item, idx) => (
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {filteredProjects.map((project) => (
                       <tr
-                        key={item.id}
-                        className={`hover:bg-amber-50/50 transition-colors ${
-                          idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'
-                        }`}
+                        key={project.id}
+                        onClick={() => setActiveProject(project)}
+                        className="hover:bg-slate-50 transition-colors cursor-pointer"
                       >
-                        <td className="py-3 px-4 font-bold text-[#0B1F3A] max-w-xs">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${
-                                item.status === 'completed' ? 'bg-[#0B1F3A]' : 'bg-[#F5A623]'
-                              }`}
-                              title={item.status === 'completed' ? 'Completed' : 'In Progress'}
-                            />
-                            <span className="line-clamp-2">{item.name}</span>
-                          </div>
-                          <div className="text-[11px] text-slate-400 font-normal pl-4">
-                            {item.location}
+                        <td className="py-4 px-5 font-semibold text-[#0B1F3A]">
+                          <div>{project.name}</div>
+                          <div className="text-[11px] font-normal text-slate-400 mt-0.5">
+                            {project.category}
                           </div>
                         </td>
-
-                        <td className="py-3 px-4">
-                          <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-[#0B1F3A] font-semibold text-[11px] border border-slate-200">
-                            {item.service}
-                          </span>
+                        <td className="py-4 px-4 text-slate-700">{project.client}</td>
+                        <td className="py-4 px-4 text-slate-600">{project.service}</td>
+                        <td className="py-4 px-4 text-slate-600 whitespace-nowrap">
+                          {project.location}
                         </td>
-
-                        <td className="py-3 px-4 text-slate-900 font-medium">
-                          {item.client}
-                        </td>
-
-                        <td className="py-3 px-4 font-mono font-bold text-[#0B1F3A] whitespace-nowrap">
-                          {item.value === 'N/A'
-                            ? 'N/A'
-                            : item.value.startsWith('AED')
-                            ? item.value
-                            : `AED ${item.value}`}
-                        </td>
-
-                        <td className="py-3 px-4 text-slate-600 max-w-xs truncate" title={item.consultant}>
-                          {item.consultant}
-                        </td>
-
-                        <td className="py-3 px-4 text-center">
-                          <button
-                            onClick={() => setActiveModalProject(item)}
-                            className="p-1.5 rounded text-[#0B1F3A] hover:text-[#F5A623] hover:bg-slate-100 transition"
-                            title="View Project Brief"
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                          </button>
+                        <td className="py-4 px-5 text-right font-heading font-bold text-[#0B1F3A] tabular-nums whitespace-nowrap">
+                          {formatProjectValueFull(project.value)}
                         </td>
                       </tr>
                     ))}
@@ -281,149 +296,114 @@ export const ProjectsPage: React.FC = () => {
                 </table>
               </div>
             </div>
-          ) : (
-            /* Grid View */
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredProjects.map((item) => (
-                <div
-                  key={item.id}
-                  onClick={() => setActiveModalProject(item)}
-                  className="group bg-white rounded-xl border border-[#E3E6EB] hover:border-[#F5A623]/50 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col cursor-pointer"
-                >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      loading="lazy"
-                    />
-                    <div className="absolute top-3 right-3">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase shadow-sm ${
-                          item.status === 'completed'
-                            ? 'bg-[#0B1F3A] text-white'
-                            : 'bg-[#F5A623] text-[#0B1F3A]'
-                        }`}
-                      >
-                        {item.status === 'completed' ? 'Completed' : 'In Progress'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-5 flex flex-col flex-grow justify-between">
-                    <div>
-                      <span className="text-[10px] font-bold text-[#F5A623] uppercase tracking-wider block mb-1">
-                        {item.service}
-                      </span>
-                      <h3 className="text-sm font-extrabold text-[#0B1F3A] uppercase tracking-wide group-hover:text-[#F5A623] transition-colors line-clamp-2 leading-snug mb-2">
-                        {item.name}
-                      </h3>
-                      <div className="text-xs text-slate-600 mb-1">
-                        Client: <strong className="text-slate-800">{item.client}</strong>
-                      </div>
-                      <div className="text-xs text-slate-500 mb-3 truncate">
-                        Consultant: {item.consultant}
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-mono font-bold text-[#0B1F3A]">
-                      <span>VALUE:</span>
-                      <span>
-                        {item.value === 'N/A'
-                          ? 'N/A'
-                          : item.value.startsWith('AED')
-                          ? item.value
-                          : `AED ${item.value}`}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
           )}
         </div>
       </section>
 
       {/* Project Detail Modal */}
-      {activeModalProject && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
-            <div className="relative aspect-[16/9] w-full bg-slate-900">
+      {activeProject && (
+        <div
+          className="fixed inset-0 z-50 bg-[#071528]/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setActiveProject(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative h-60 bg-[#0B1F3A] shrink-0">
               <img
-                src={activeModalProject.image}
-                alt={activeModalProject.name}
-                className="w-full h-full object-cover"
+                src={resolveArchitecturalImage(
+                  activeProject.image,
+                  `${activeProject.name} ${activeProject.category}`
+                )}
+                alt={activeProject.name}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-[center_20%]"
               />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#071528]/85 via-[#071528]/20 to-transparent" />
               <button
-                onClick={() => {
-                  setActiveModalProject(null);
-                  setSelectedProjectId(null);
-                }}
-                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center transition"
+                type="button"
+                onClick={() => setActiveProject(null)}
+                aria-label="Close project brief"
+                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
+              <div className="absolute bottom-4 left-6 right-6 text-white">
+                <div className="text-xs text-[#F5A623] font-semibold mb-1">
+                  {activeProject.category} · {activeProject.service}
+                </div>
+                <h2 className="font-heading text-2xl font-bold leading-snug">
+                  {activeProject.name}
+                </h2>
+              </div>
             </div>
 
-            <div className="p-6 sm:p-8">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-xs font-extrabold text-[#F5A623] tracking-wider uppercase font-mono">
-                  {activeModalProject.category}
-                </span>
-                <span
-                  className={`px-2.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                    activeModalProject.status === 'completed'
-                      ? 'bg-slate-100 text-[#0B1F3A]'
-                      : 'bg-amber-100 text-amber-800'
-                  }`}
-                >
-                  {activeModalProject.status === 'completed' ? 'Completed' : 'In Progress'}
-                </span>
-              </div>
-
-              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0B1F3A] uppercase font-heading mb-4">
-                {activeModalProject.name}
-              </h2>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs mb-6">
-                <div>
-                  <span className="text-slate-400 block uppercase text-[10px]">Client Organization</span>
-                  <span className="font-bold text-[#0B1F3A]">{activeModalProject.client}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block uppercase text-[10px]">Service Rendered</span>
-                  <span className="font-bold text-[#0B1F3A]">{activeModalProject.service}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block uppercase text-[10px]">Lead / Associate Consultant</span>
-                  <span className="font-bold text-[#0B1F3A]">{activeModalProject.consultant}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block uppercase text-[10px]">Project Commercial Value</span>
-                  <span className="font-bold text-[#F5A623] font-mono text-sm">
-                    {activeModalProject.value === 'N/A'
-                      ? 'Confidential / Classified'
-                      : activeModalProject.value.startsWith('AED')
-                      ? activeModalProject.value
-                      : `AED ${activeModalProject.value}`}
-                  </span>
-                </div>
-              </div>
-
-              <p className="text-[#5A6678] text-sm leading-relaxed mb-6">
-                {activeModalProject.description ||
-                  'Delivered in strict compliance with ISO 9001 quality assurance systems, international surveying benchmarks, and statutory municipal codes across the Arabian Gulf.'}
+            <div className="p-6 space-y-5 overflow-y-auto">
+              <p className="text-sm text-slate-600 leading-relaxed">
+                {activeProject.description ||
+                  `Delivered comprehensive ${activeProject.service.toLowerCase()} for ${activeProject.client} in ${activeProject.location} under international RICS and ISO 9001:2015 governance standards.`}
               </p>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#F8FAFC] border border-slate-200 rounded-xl p-4 text-xs">
+                <div className="flex items-start gap-2.5">
+                  <Building2 className="w-4 h-4 text-[#F5A623] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="text-slate-400 uppercase tracking-wider text-[10px] block">
+                      Client / Patron
+                    </span>
+                    <span className="font-semibold text-[#0B1F3A]">{activeProject.client}</span>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Briefcase className="w-4 h-4 text-[#F5A623] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="text-slate-400 uppercase tracking-wider text-[10px] block">
+                      Project Value
+                    </span>
+                    <span className="font-heading font-bold text-[#0B1F3A] tabular-nums">
+                      {formatProjectValueFull(activeProject.value)}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-[#F5A623] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="text-slate-400 uppercase tracking-wider text-[10px] block">
+                      Location
+                    </span>
+                    <span className="font-semibold text-[#0B1F3A]">{activeProject.location}</span>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Calendar className="w-4 h-4 text-[#F5A623] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="text-slate-400 uppercase tracking-wider text-[10px] block">
+                      Lead Consultant &amp; Status
+                    </span>
+                    <span className="font-semibold text-[#0B1F3A]">
+                      {activeProject.consultant}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                  <CheckCircle2 className="w-4 h-4" />
+                  {activeProject.status === 'in_progress'
+                    ? 'Active Commission'
+                    : 'Completed & Handed Over'}
+                </span>
                 <button
+                  type="button"
                   onClick={() => {
-                    setActiveModalProject(null);
-                    setSelectedProjectId(null);
+                    setActiveProject(null);
+                    setIsQuoteModalOpen(true);
                   }}
-                  className="px-5 py-2.5 rounded border border-slate-300 text-xs font-bold text-[#0B1F3A] hover:bg-slate-100"
+                  className="bg-[#0B1F3A] hover:bg-[#16345C] text-white text-xs font-semibold px-5 py-2.5 rounded-lg transition-colors cursor-pointer"
                 >
-                  Close Brief
+                  Request Similar Consultancy Proposal
                 </button>
               </div>
             </div>

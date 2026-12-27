@@ -1,0 +1,8 @@
+# Protect sensitive API configuration files from direct browser requests
+<FilesMatch "^(db_config\.php|db\.php|.*\.sql|.*\.log|.*\.env)$">
+    Order Deny,Allow
+    Deny from all
+</FilesMatch>
+
+# Prevent directory browsing
+Options -Indexes

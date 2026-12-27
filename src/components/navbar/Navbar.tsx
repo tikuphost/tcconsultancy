@@ -1,241 +1,208 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { Menu, X, Phone, Mail, ArrowRight } from 'lucide-react';
 import { PageView } from '../../types';
-import {
-  Menu,
-  X,
-  Phone,
-  Mail,
-  Building2,
-  ShieldCheck,
-  ChevronRight,
-  Sparkles,
-  LayoutDashboard,
-} from 'lucide-react';
 
 export const Navbar: React.FC = () => {
-  const { page, setPage, setIsQuoteModalOpen, isAdminMode, setIsAdminMode, chatSessions } = useApp();
-  const [isScrolled, setIsScrolled] = useState(false);
+  const { page, setPage, setIsQuoteModalOpen, branding, navigationConfig, websiteSettings } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  const sharjahPhone = websiteSettings?.contact_phone || '+971 6 557 3924';
+  const indiaPhone = websiteSettings?.india_phone || '+91 89714 82255';
+  const contactEmail = websiteSettings?.contact_email || 'info@tcconsultancy.in';
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const onScroll = () => setIsScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const navItems: { label: string; id: PageView }[] = [
-    { label: 'HOME', id: 'home' },
-    { label: 'ABOUT US', id: 'about' },
-    { label: 'SERVICES', id: 'services' },
-    { label: 'PROJECTS', id: 'projects' },
-    { label: 'CLIENTS', id: 'clients' },
-    { label: 'CAREERS', id: 'careers' },
-    { label: 'BLOG', id: 'blog' },
-    { label: 'CONTACT', id: 'contact' },
+  const defaultNavItems: { label: string; target: PageView }[] = [
+    { label: 'Home', target: 'home' },
+    { label: 'About', target: 'about' },
+    { label: 'Services', target: 'services' },
+    { label: 'Projects', target: 'projects' },
+    { label: 'Clients', target: 'clients' },
+    { label: 'Careers', target: 'careers' },
+    { label: 'Blog', target: 'blog' },
+    { label: 'Contact', target: 'contact' },
   ];
 
-  const totalUnreadAdmin = chatSessions.reduce((acc, s) => acc + s.unreadAdminCount, 0);
+  const validTargets: PageView[] = ['home', 'about', 'services', 'projects', 'clients', 'careers', 'blog', 'contact'];
+
+  const navItems: { label: string; target: PageView }[] =
+    Array.isArray(navigationConfig) && navigationConfig.length > 0
+      ? navigationConfig
+          .filter((item) => item.enabled !== false && validTargets.includes((item.target || item.id) as PageView))
+          .map((item) => ({
+            label: item.label === 'About Us' ? 'About' : item.label,
+            target: (item.target || item.id) as PageView,
+          }))
+      : defaultNavItems;
+
+  const handleNavClick = (target: PageView) => {
+    setPage(target);
+    setMobileMenuOpen(false);
+  };
 
   return (
-    <>
-      {/* Top Utility Announcement Bar */}
-      <div className="bg-[#071528] text-slate-300 text-xs py-1.5 px-4 border-b border-slate-800">
-        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
-          <div className="flex items-center gap-4 text-[11px] sm:text-xs">
-            <span className="flex items-center gap-1 text-slate-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse inline-block"></span>
-              Sharjah Office (SAIF Zone): +971 6 557 3924
-            </span>
-            <span className="hidden md:inline text-slate-500">|</span>
-            <span className="hidden md:inline text-slate-400">info@tcconsultancy.net</span>
-          </div>
-
-          <div className="flex items-center gap-3 ml-auto text-[11px] sm:text-xs">
-            <span className="hidden sm:inline-flex items-center gap-1 text-amber-400/90 font-medium">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              ISO 9001:2015 Accredited · RICS & AACEI Certified
-            </span>
-
-            {/* Quick Switch to Admin Command Center */}
-            <button
-              onClick={() => setIsAdminMode(!isAdminMode)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-400 text-[11px] font-semibold transition border border-slate-700"
-              title="Toggle Admin Command Center"
-            >
-              <LayoutDashboard className="w-3 h-3" />
-              <span>{isAdminMode ? 'Return to Storefront' : 'Admin Portal'}</span>
-              {totalUnreadAdmin > 0 && (
-                <span className="bg-red-500 text-white text-[9px] px-1 rounded-full font-bold">
-                  {totalUnreadAdmin}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Sticky Navigation Bar */}
-      <header
-        className={`sticky top-0 z-40 transition-all duration-300 ${
-          isScrolled
-            ? 'bg-[#0B1F3A]/95 backdrop-blur-md shadow-lg py-3'
-            : 'bg-[#0B1F3A] py-4'
-        } border-b border-slate-800/80`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-          {/* Brand Logo Lockup */}
+    <header
+      className={`sticky top-0 z-40 w-full transition-all duration-300 ${
+        isScrolled
+          ? 'bg-white/95 backdrop-blur-md shadow-[0_1px_0_0_rgba(15,23,42,0.08),0_8px_24px_-12px_rgba(11,31,58,0.12)]'
+          : 'bg-white border-b border-slate-200/80'
+      }`}
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="h-[76px] flex items-center justify-between gap-4">
+          {/* Zone 1: Brand Wordmark */}
           <button
-            onClick={() => {
-              setPage('home');
-              if (isAdminMode) setIsAdminMode(false);
-            }}
-            className="flex items-center gap-3 text-left group focus:outline-none"
+            type="button"
+            onClick={() => handleNavClick('home')}
+            className="flex items-center gap-3 shrink-0 group cursor-pointer focus:outline-none"
+            aria-label="TC Consultancy Home"
           >
-            {/* Logo Mark */}
-            <div className="w-10 h-10 rounded bg-gradient-to-br from-[#F5A623] to-[#D97D0B] flex items-center justify-center shadow-md shadow-amber-900/30 text-[#0B1F3A] font-extrabold text-xl group-hover:scale-105 transition-transform">
-              <Building2 className="w-6 h-6 text-[#0B1F3A]" />
-            </div>
-
-            {/* Wordmark */}
-            <div>
-              <div className="text-white font-extrabold tracking-wider text-base sm:text-lg leading-tight font-heading flex items-center gap-1">
-                TC CONSULTANCY
-              </div>
-              <div className="text-[#F5A623] text-[9px] sm:text-[10px] font-bold tracking-widest uppercase">
-                ENGINEERING & PROJECT MANAGEMENT
-              </div>
-            </div>
+            {branding.siteLogoUrl ? (
+              <img
+                src={branding.siteLogoUrl}
+                alt={branding.siteName || 'TC Consultancy FZC'}
+                referrerPolicy="no-referrer"
+                className="h-10 sm:h-11 max-w-[200px] w-auto object-contain"
+              />
+            ) : (
+              <>
+                <div className="w-10 h-10 bg-[#0B1F3A] rounded-lg flex items-center justify-center relative overflow-hidden shrink-0 group-hover:bg-[#132E52] transition-colors">
+                  <div className="absolute bottom-0 inset-x-0 h-1 bg-[#F5A623]" />
+                  <span className="font-heading font-extrabold text-[15px] tracking-tight text-white">
+                    TC
+                  </span>
+                </div>
+                <div className="text-left leading-none">
+                  <span className="block font-heading font-bold text-[15px] sm:text-base tracking-tight text-[#0B1F3A] whitespace-nowrap">
+                    {branding.siteName || 'TC Consultancy'}
+                  </span>
+                  <span className="block text-[10px] font-medium tracking-[0.14em] uppercase text-slate-500 mt-1 whitespace-nowrap">
+                    Engineering &amp; Cost Advisory
+                  </span>
+                </div>
+              </>
+            )}
           </button>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center space-x-1 xl:space-x-3">
+          {/* Zone 2: Clean Single-Row Navigation */}
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-1 xl:gap-2">
             {navItems.map((item) => {
-              const isActive = page === item.id && !isAdminMode;
+              const isActive = page === item.target;
               return (
                 <button
-                  key={item.id}
-                  onClick={() => {
-                    setPage(item.id);
-                    if (isAdminMode) setIsAdminMode(false);
-                  }}
-                  className={`px-3 py-1.5 text-xs font-bold tracking-wider uppercase transition-colors relative ${
+                  key={item.target}
+                  type="button"
+                  onClick={() => handleNavClick(item.target)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative px-3 py-2 text-[13px] font-semibold tracking-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer rounded-md ${
                     isActive
-                      ? 'text-[#F5A623]'
-                      : 'text-slate-200 hover:text-white hover:bg-slate-800/40 rounded'
+                      ? 'text-[#0B1F3A]'
+                      : 'text-slate-600 hover:text-[#0B1F3A] hover:bg-slate-50'
                   }`}
                 >
                   {item.label}
                   {isActive && (
-                    <span className="absolute bottom-0 left-3 right-3 h-[2px] bg-[#F5A623] rounded-full" />
+                    <span className="absolute left-3 right-3 -bottom-[19px] h-[2.5px] bg-[#F5A623] rounded-full" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Desktop Right CTA Button */}
-          <div className="hidden lg:flex items-center gap-3">
+          {/* Zone 3: Single Primary Action + Mobile Trigger */}
+          <div className="flex items-center gap-3 shrink-0">
             <button
+              type="button"
               onClick={() => setIsQuoteModalOpen(true)}
-              className="bg-[#F5A623] hover:bg-[#E8911A] text-[#0B1F3A] font-extrabold text-xs uppercase px-5 py-2.5 rounded shadow hover:shadow-amber-500/20 transition-all transform active:scale-95 tracking-wider"
+              className="hidden sm:inline-flex items-center gap-2 bg-[#0B1F3A] hover:bg-[#16345C] text-white text-[13px] font-semibold px-4.5 py-2.5 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
             >
-              GET A QUOTE
+              <span>Get a Quote</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#F5A623]" />
             </button>
-          </div>
 
-          {/* Mobile Hamburger Button */}
-          <div className="flex items-center gap-2 lg:hidden">
             <button
-              onClick={() => setIsQuoteModalOpen(true)}
-              className="bg-[#F5A623] text-[#0B1F3A] font-extrabold text-[11px] uppercase px-3 py-1.5 rounded"
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-200 text-[#0B1F3A] hover:bg-slate-50 transition-colors cursor-pointer"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
             >
-              QUOTE
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded text-slate-200 hover:text-white hover:bg-slate-800 focus:outline-none"
-              aria-label="Toggle navigation menu"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
-      </header>
+      </div>
 
-      {/* Mobile Menu Drawer */}
+      {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm">
-          <div className="fixed inset-y-0 right-0 max-w-xs w-full bg-[#0B1F3A] shadow-2xl p-6 flex flex-col justify-between border-l border-slate-800">
-            <div>
-              <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded bg-[#F5A623] flex items-center justify-center text-[#0B1F3A] font-bold">
-                    <Building2 className="w-4 h-4" />
-                  </div>
-                  <span className="text-white font-bold text-sm tracking-wider">TC CONSULTANCY</span>
-                </div>
+        <div className="lg:hidden border-t border-slate-200 bg-white shadow-xl">
+          <div className="max-w-7xl mx-auto px-4 py-4 space-y-1">
+            {navItems.map((item) => {
+              const isActive = page === item.target;
+              return (
                 <button
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-1 rounded text-slate-400 hover:text-white"
+                  key={item.target}
+                  type="button"
+                  onClick={() => handleNavClick(item.target)}
+                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[#0B1F3A] text-white'
+                      : 'text-slate-700 hover:bg-slate-50 hover:text-[#0B1F3A]'
+                  }`}
                 >
-                  <X className="w-6 h-6" />
+                  <span>{item.label}</span>
+                  {isActive && <span className="w-1.5 h-1.5 rounded-full bg-[#F5A623]" />}
                 </button>
-              </div>
+              );
+            })}
 
-              <div className="mt-6 flex flex-col space-y-2">
-                {navItems.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      setPage(item.id);
-                      if (isAdminMode) setIsAdminMode(false);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded text-sm font-semibold tracking-wide uppercase text-left ${
-                      page === item.id && !isAdminMode
-                        ? 'bg-[#F5A623] text-[#0B1F3A]'
-                        : 'text-slate-200 hover:bg-slate-800'
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    <ChevronRight className="w-4 h-4 opacity-70" />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-6 border-t border-slate-800 space-y-3">
+            <div className="pt-3 mt-3 border-t border-slate-100 space-y-3">
               <button
+                type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   setIsQuoteModalOpen(true);
                 }}
-                className="w-full bg-[#F5A623] hover:bg-[#E8911A] text-[#0B1F3A] font-extrabold text-sm uppercase py-3 rounded text-center tracking-wider block"
+                className="w-full bg-[#F5A623] hover:bg-[#E09212] text-[#0B1F3A] font-bold text-sm py-3 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                GET A QUOTE
+                <span>Submit Project Requirement</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
 
-              <button
-                onClick={() => {
-                  setIsAdminMode(!isAdminMode);
-                  setMobileMenuOpen(false);
-                }}
-                className="w-full bg-slate-800 text-amber-400 font-semibold text-xs py-2 rounded text-center border border-slate-700 block"
-              >
-                {isAdminMode ? 'Return to Storefront' : 'Open Admin Command Center'}
-              </button>
-
-              <div className="text-slate-400 text-xs text-center space-y-1 pt-2">
-                <p>Sharjah Office: +971 6 557 3924</p>
-                <p>info@tcconsultancy.net</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs text-slate-600">
+                <a
+                  href={`tel:${sharjahPhone.replace(/\s+/g, '')}`}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#0B1F3A]" />
+                  <span>UAE: {sharjahPhone}</span>
+                </a>
+                <a
+                  href={`tel:${indiaPhone.replace(/\s+/g, '')}`}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#0B1F3A]" />
+                  <span>India: {indiaPhone}</span>
+                </a>
+                <a
+                  href={`mailto:${contactEmail}`}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 sm:col-span-2"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#0B1F3A]" />
+                  <span>{contactEmail}</span>
+                </a>
               </div>
             </div>
           </div>
         </div>
       )}
-    </>
+    </header>
   );
 };

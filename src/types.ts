@@ -51,10 +51,49 @@ export interface BlogPost {
   authorName: string;
   authorRole: string;
   authorAvatar: string;
+  contributorEmail?: string;
   status: 'draft' | 'pending' | 'published' | 'rejected';
   readTime: number;
   publishedAt: string;
   moderationFeedback?: string;
+}
+
+export interface HomepageSectionConfig {
+  id: string;
+  label: string;
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  badgeText?: string;
+}
+
+export interface PageMetaConfig {
+  id: string;
+  slug: string;
+  title: string;
+  metaDescription: string;
+  keywords: string;
+}
+
+export interface AdminUserItem {
+  id: number;
+  username: string;
+  email: string;
+  name: string;
+  role: 'super_admin' | 'website_admin' | 'content_editor' | 'blog_moderator' | 'support_agent';
+  created_at?: string;
+  last_login_at?: string;
+}
+
+export interface MediaItem {
+  id: number;
+  filename: string;
+  original_name: string;
+  mime_type: string;
+  file_size: number;
+  file_path: string;
+  uploaded_by?: string;
+  created_at: string;
 }
 
 export interface ChatTag {
@@ -105,6 +144,21 @@ export interface ChatSession {
   messages: ChatMessage[];
 }
 
+export interface HeroBanner {
+  id: string;
+  badge: string;
+  title: string;
+  titleHighlight?: string;
+  subtitle: string;
+  imageUrl: string;
+  ctaText?: string;
+  ctaLink?: string;
+  secondaryCtaText?: string;
+  secondaryCtaLink?: string;
+  trustPoints?: string[];
+  active?: boolean;
+}
+
 export interface RFQLineItem {
   id: string;
   service: string;
@@ -113,6 +167,8 @@ export interface RFQLineItem {
   quantity: number;
   unitRateAED: number;
   amountAED: number;
+  unitRate?: number;
+  total?: number;
 }
 
 export interface Quotation {
@@ -124,6 +180,8 @@ export interface Quotation {
   phone: string;
   projectTitle: string;
   projectLocation: string;
+  city?: string;
+  projectBrief?: string;
   sector: string;
   status: 'Pending' | 'Quoted' | 'Negotiating' | 'Confirmed' | 'Shipped' | 'Declined';
   dateIssued: string;
@@ -134,6 +192,10 @@ export interface Quotation {
   vatPercent: number;
   totalAED: number;
   notes: string;
+  adminPricingNotes?: string;
+  customPricingAdded?: boolean;
+  emailSentAt?: string;
+  currency?: string;
 }
 
 export interface ClientPartner {
@@ -141,6 +203,8 @@ export interface ClientPartner {
   name: string;
   sector: 'Government & Authorities' | 'Hospitality' | 'Education' | 'Industrial & Energy' | 'Real Estate & Development' | string;
   logoPlaceholder: string;
+  logoUrl?: string;
+  websiteUrl?: string;
   projectsCount: number;
   country: string;
 }
@@ -166,3 +230,55 @@ export interface SystemTelemetry {
   inodesUsed?: number;
   inodesMax?: number;
 }
+
+export interface BrandingConfig {
+  siteName: string;
+  siteTagline: string;
+  siteLogoUrl: string;
+  siteLogoDarkUrl: string;
+  siteLogoMobileUrl: string;
+  siteFaviconUrl: string;
+  brandingUpdatedAt?: string;
+  brandingUpdatedBy?: string;
+}
+
+export interface RichHomepageSection extends HomepageSectionConfig {
+  ctaText?: string;
+  ctaLink?: string;
+  imageUrl?: string;
+  stats?: Array<{ label: string; value: string; subtext?: string }>;
+}
+
+export interface AboutContentData {
+  headline: string;
+  introText: string;
+  directorExperienceYears: string;
+  directorBio: string;
+  pillar1Title: string;
+  pillar1Desc: string;
+  pillar2Title: string;
+  pillar2Desc: string;
+  pillar3Title: string;
+  pillar3Desc: string;
+  missionText?: string;
+  visionText?: string;
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  role: string;
+  credentials: string;
+  bio: string;
+  image: string;
+}
+
+export interface FaqItem {
+  id: string;
+  category: string;
+  categoryLabel: string;
+  question: string;
+  answer: string;
+  points?: string[];
+}
+

@@ -40,13 +40,18 @@ export const AdminTagManager: React.FC = () => {
 
   const startEdit = (tag: ChatTag) => {
     setEditingTagId(tag.id);
-    setEditName(tag.name);
-    setEditColor(tag.color);
+    setEditName(tag.name || tag.label || '');
+    setEditColor(tag.color || tag.colour || '#3B82F6');
   };
 
   const saveEdit = (tagId: string) => {
     if (!editName.trim()) return;
-    updateChatTag(tagId, { name: editName.trim(), color: editColor });
+    updateChatTag(tagId, {
+      name: editName.trim(),
+      label: editName.trim(),
+      color: editColor,
+      colour: editColor,
+    });
     setEditingTagId(null);
   };
 
@@ -191,10 +196,10 @@ export const AdminTagManager: React.FC = () => {
                       ) : (
                         <span
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold text-white shadow-xs"
-                          style={{ backgroundColor: tag.color }}
+                          style={{ backgroundColor: tag.color || tag.colour || '#3B82F6' }}
                         >
                           <span className="w-1.5 h-1.5 rounded-full bg-white/70" />
-                          <span>{tag.name}</span>
+                          <span>{tag.name || tag.label || 'Untitled Tag'}</span>
                         </span>
                       )}
                     </td>
@@ -214,7 +219,7 @@ export const AdminTagManager: React.FC = () => {
                           ))}
                         </div>
                       ) : (
-                        tag.color
+                        tag.color || tag.colour || '#3B82F6'
                       )}
                     </td>
 
