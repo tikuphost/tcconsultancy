@@ -582,10 +582,10 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
   const renderLivePreviewCard = () => {
     return (
       <div className="bg-[#071528] rounded-xl p-5 text-white border border-slate-700 shadow-xl space-y-3 relative overflow-hidden">
-        {formData.imageUrl && (
+        {typeof formData.imageUrl === 'string' && formData.imageUrl.trim() && (
           <div className="h-36 -mx-5 -mt-5 mb-4 relative overflow-hidden">
             <img
-              src={formData.imageUrl}
+              src={formData.imageUrl.trim()}
               alt="Preview"
               className="w-full h-full object-cover opacity-80"
             />
@@ -906,10 +906,10 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
                           </button>
                         </div>
 
-                        {value && (
+                        {typeof value === 'string' && value.trim() && (
                           <div className="relative rounded-lg overflow-hidden border border-slate-200 h-28 w-full max-w-sm group">
                             <img
-                              src={value}
+                              src={value.trim()}
                               alt="Thumbnail"
                               className="w-full h-full object-cover"
                             />

@@ -12,7 +12,9 @@ import {
   Search,
   X,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 interface FaqItem {
@@ -22,6 +24,7 @@ interface FaqItem {
   question: string;
   answer: string;
   points?: string[];
+  enabled?: boolean;
 }
 
 const DEFAULT_FAQS: FaqItem[] = [
@@ -115,6 +118,16 @@ export const AdminFaqSection: React.FC = () => {
     showToast('FAQ removed', 'info');
   };
 
+  const handleToggleEnabled = async (id: string) => {
+    const target = faqs.find((f) => f.id === id);
+    if (!target) return;
+    const nextEnabled = target.enabled === false;
+    const updated = faqs.map((f) => (f.id === id ? { ...f, enabled: nextEnabled } : f));
+    setFaqs(updated);
+    await saveFaqsContent(updated);
+    showToast(`FAQ item is now ${nextEnabled ? 'visible' : 'hidden'} on the website.`, 'info');
+  };
+
   const handleApplyEdit = () => {
     if (!editingFaq) return;
     setFaqs(faqs.map((f) => (f.id === editingFaq.id ? editingFaq : f)));
@@ -185,51 +198,73 @@ export const AdminFaqSection: React.FC = () => {
 
       {/* FAQ List */}
       <div className="space-y-3">
-        {filtered.map((item, idx) => (
-          <div
-            key={item.id}
-            className="p-5 rounded-xl border border-[#E3E6EB] bg-white shadow-xs hover:border-[#F5A623] transition space-y-2"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded bg-slate-100 font-mono text-xs font-bold text-slate-700 flex items-center justify-center">
-                    {idx + 1}
-                  </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-bold uppercase">
-                    {item.categoryLabel}
-                  </span>
+        {filtered.map((item, idx) => {
+          const isEnabled = item.enabled !== false;
+          return (
+            <div
+              key={item.id}
+              className={`p-5 rounded-xl border border-[#E3E6EB] bg-white shadow-xs hover:border-[#F5A623] transition space-y-2 ${
+                isEnabled ? '' : 'opacity-60'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded bg-slate-100 font-mono text-xs font-bold text-slate-700 flex items-center justify-center">
+                      {idx + 1}
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-bold uppercase">
+                      {item.categoryLabel}
+                    </span>
+                    {!isEnabled && (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-500 font-bold uppercase">
+                        Hidden
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-xs font-extrabold text-[#0B1F3A] pt-1">{item.question}</h3>
+                  <p className="text-xs text-[#5A6678] leading-relaxed pt-1">{item.answer}</p>
+                  {item.points && item.points.length > 0 && (
+                    <ul className="list-disc list-inside text-[11px] text-[#5A6678] space-y-0.5 pt-1 pl-2 font-mono">
+                      {item.points.map((pt, pIdx) => (
+                        <li key={pIdx}>{pt}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-                <h3 className="text-xs font-extrabold text-[#0B1F3A] pt-1">{item.question}</h3>
-                <p className="text-xs text-[#5A6678] leading-relaxed pt-1">{item.answer}</p>
-                {item.points && item.points.length > 0 && (
-                  <ul className="list-disc list-inside text-[11px] text-[#5A6678] space-y-0.5 pt-1 pl-2 font-mono">
-                    {item.points.map((pt, pIdx) => (
-                      <li key={pIdx}>{pt}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
 
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  onClick={() => setEditingFaq(item)}
-                  className="p-1.5 text-slate-500 hover:text-[#0B1F3A] hover:bg-slate-100 rounded-lg transition"
-                  title="Edit"
-                >
-                  <Edit2 className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => handleDelete(item.id)}
-                  className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                  title="Delete"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleEnabled(item.id)}
+                    className={`p-1.5 rounded-lg transition cursor-pointer ${
+                      isEnabled ? 'text-emerald-700 hover:bg-emerald-50' : 'text-slate-400 hover:bg-slate-100'
+                    }`}
+                    title={isEnabled ? 'Hide from website' : 'Show on website'}
+                  >
+                    {isEnabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingFaq(item)}
+                    className="p-1.5 text-slate-500 hover:text-[#0B1F3A] hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                    title="Edit"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(item.id)}
+                    className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                    title="Delete"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Edit Modal */}

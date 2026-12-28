@@ -13,7 +13,7 @@ export const CareersPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const openJobs = (Array.isArray(careersJobs) ? careersJobs : []).filter(
-    (j) => j.status !== 'closed'
+    (j) => j.enabled !== false && j.status !== 'closed'
   );
   const contactEmail = websiteSettings?.contact_email || 'info@tcconsultancy.in';
 

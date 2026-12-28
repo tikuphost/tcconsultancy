@@ -252,8 +252,8 @@ export const Hero: React.FC<HeroProps> = ({ sectionConfig }) => {
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end w-full">
-              {/* Left Dominant Copy Column */}
-              <div className="lg:col-span-8 space-y-6">
+              {/* Dominant Copy Column (Spotlight card removed on banners 2-4) */}
+              <div className="lg:col-span-9 space-y-6">
                 <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#F5A623]">
                   <span className="w-8 h-[2px] bg-[#F5A623] shrink-0" />
                   <span>{current.eyebrow}</span>
@@ -285,44 +285,6 @@ export const Hero: React.FC<HeroProps> = ({ sectionConfig }) => {
                   >
                     <span>{current.secondaryCtaLabel}</span>
                   </button>
-                </div>
-              </div>
-
-              {/* Right Architectural Spotlight Card (Desktop) */}
-              <div className="hidden lg:block lg:col-span-4">
-                <div className="bg-[#0B1F3A]/80 backdrop-blur-md border border-white/15 rounded-xl p-6 shadow-2xl space-y-4">
-                  <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-slate-300">
-                    <span className="flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#F5A623]" />
-                      {current.highlightLocation}
-                    </span>
-                    <span className="font-mono text-[#F5A623] tabular-nums">
-                      0{activeSlide + 1} / 0{slides.length}
-                    </span>
-                  </div>
-
-                  <div className="pt-1 border-t border-white/10">
-                    <div className="font-heading text-3xl font-bold text-white tracking-tight tabular-nums">
-                      {current.highlightMetric}
-                    </div>
-                    <p className="text-xs text-slate-300 leading-relaxed mt-1.5">
-                      {current.highlightCaption}
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-300 font-medium">
-                      SAIF Zone HQ, Sharjah · UAE
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsQuoteModalOpen(true)}
-                      className="text-xs font-semibold text-[#F5A623] hover:text-white transition-colors inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Start RFQ</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>

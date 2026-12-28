@@ -8,6 +8,7 @@ import {
   Zap,
   Ruler,
   ShieldCheck,
+  Wrench,
   ArrowUpRight,
   ArrowRight,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ const iconMap: Record<string, React.ReactNode> = {
   Zap: <Zap className="w-5 h-5" />,
   Ruler: <Ruler className="w-5 h-5" />,
   ShieldCheck: <ShieldCheck className="w-5 h-5" />,
+  Wrench: <Wrench className="w-5 h-5" />,
 };
 
 interface ExpertiseStripProps {
@@ -31,32 +33,18 @@ export const ExpertiseStrip: React.FC<ExpertiseStripProps> = ({ sectionConfig })
 
   const items =
     servicesContent && servicesContent.length > 0
-      ? [
-          ...servicesContent.map((s) => ({
+      ? servicesContent
+          .filter((s) => s.enabled !== false)
+          .map((s) => ({
             id: s.id,
             slug: s.slug,
             title: s.title,
             desc: s.shortDesc,
             icon: s.iconName || 'Building2',
-          })),
-          ...EXPERTISE_ITEMS.filter(
-            (seed) =>
-              !servicesContent.some(
-                (live) =>
-                  live.id === seed.id ||
-                  live.title.toLowerCase().includes(seed.title.toLowerCase().split(' ')[0])
-              )
-          ).map((seed) => ({
-            id: seed.id,
-            slug: seed.id === 'qs' ? 'commercial-management' : 'design-consultancy',
-            title: seed.title.replace(/\b\w+/g, (w) => w.charAt(0) + w.slice(1).toLowerCase()).replace('Mep', 'MEP').replace('Qa', 'QA'),
-            desc: seed.desc,
-            icon: seed.icon,
-          })),
-        ].slice(0, 6)
+          }))
       : EXPERTISE_ITEMS.map((seed) => ({
           id: seed.id,
-          slug: 'design-consultancy',
+          slug: seed.slug,
           title: seed.title,
           desc: seed.desc,
           icon: seed.icon,

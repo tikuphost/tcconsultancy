@@ -27,25 +27,30 @@ export const ProjectsPage: React.FC = () => {
   const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
+  const visibleProjects = useMemo(
+    () => projects.filter((p) => p.enabled !== false),
+    [projects]
+  );
+
   useEffect(() => {
     if (selectedProjectId) {
-      const found = projects.find((p) => p.id === selectedProjectId);
+      const found = visibleProjects.find((p) => p.id === selectedProjectId);
       if (found) setActiveProject(found);
       setSelectedProjectId(null);
     }
-  }, [selectedProjectId, projects, setSelectedProjectId]);
+  }, [selectedProjectId, visibleProjects, setSelectedProjectId]);
 
   const sectors = useMemo(() => {
     const set = new Set<string>(['ALL']);
-    projects.forEach((p) => {
+    visibleProjects.forEach((p) => {
       if (p.category) set.add(String(p.category));
     });
     return Array.from(set);
-  }, [projects]);
+  }, [visibleProjects]);
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return projects.filter((p) => {
+    return visibleProjects.filter((p) => {
       const matchesSector = selectedSector === 'ALL' || p.category === selectedSector;
       if (!matchesSector) return false;
       if (!q) return true;
@@ -57,7 +62,7 @@ export const ProjectsPage: React.FC = () => {
         (p.service || '').toLowerCase().includes(q)
       );
     });
-  }, [projects, searchQuery, selectedSector]);
+  }, [visibleProjects, searchQuery, selectedSector]);
 
   return (
     <div className="bg-white min-h-screen">
@@ -80,7 +85,7 @@ export const ProjectsPage: React.FC = () => {
             <div className="flex items-center gap-6 shrink-0 text-sm">
               <div>
                 <div className="font-heading text-2xl font-bold text-white tabular-nums">
-                  {projects.length}
+                  {visibleProjects.length}
                 </div>
                 <div className="text-xs text-slate-400">Listed Commissions</div>
               </div>
@@ -113,7 +118,7 @@ export const ProjectsPage: React.FC = () => {
                       : 'bg-slate-100 text-slate-600 hover:text-[#0B1F3A] hover:bg-slate-200/70'
                   }`}
                 >
-                  {sector === 'ALL' ? `All Sectors (${projects.length})` : sector}
+                  {sector === 'ALL' ? `All Sectors (${visibleProjects.length})` : sector}
                 </button>
               ))}
             </div>

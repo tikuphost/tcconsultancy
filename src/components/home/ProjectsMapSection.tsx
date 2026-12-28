@@ -123,11 +123,13 @@ export const ProjectsMapSection: React.FC<ProjectsMapSectionProps> = ({ sectionC
 
   const mappedProjects = useMemo(
     () =>
-      projects.map((p, idx) => ({
-        ...p,
-        pin: getProjectMapPin(p, idx),
-        resolvedImage: resolveArchitecturalImage(p.image, `${p.name} ${p.category}`, idx),
-      })),
+      projects
+        .filter((p) => p.enabled !== false)
+        .map((p, idx) => ({
+          ...p,
+          pin: getProjectMapPin(p, idx),
+          resolvedImage: resolveArchitecturalImage(p.image, `${p.name} ${p.category}`, idx),
+        })),
     [projects]
   );
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { mediaApi } from '../../services/api';
 import { ProjectItem } from '../../types';
@@ -20,6 +20,8 @@ import {
   Check,
   LayoutGrid,
   List,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 const BUILTIN_PROJECT_PHOTOS = [
@@ -30,7 +32,7 @@ const BUILTIN_PROJECT_PHOTOS = [
   { label: 'Energy & Utility', url: LOCAL_MEDIA.heroCleanEnergy },
 ];
 
-const SECTORS: ProjectItem['category'][] = [
+const DEFAULT_SECTORS: ProjectItem['category'][] = [
   'Commercial',
   'Government',
   'Education',
@@ -38,6 +40,21 @@ const SECTORS: ProjectItem['category'][] = [
   'Industrial',
   'Real Estate & Development',
 ];
+
+const CUSTOM_SECTORS_STORAGE_KEY = 'tc_custom_project_sectors';
+
+const loadSavedCustomSectors = (): string[] => {
+  try {
+    const raw = localStorage.getItem(CUSTOM_SECTORS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.map((s) => String(s).trim()).filter(Boolean)
+      : [];
+  } catch {
+    return [];
+  }
+};
 
 export const AdminProjectsSection: React.FC = () => {
   const { projects, addProject, updateProject, deleteProject, showToast } = useApp();
@@ -48,6 +65,28 @@ export const AdminProjectsSection: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [customSectors, setCustomSectors] = useState<string[]>(() => loadSavedCustomSectors());
+  const [isAddingSector, setIsAddingSector] = useState(false);
+  const [newSectorInput, setNewSectorInput] = useState('');
+
+  const availableSectors = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const addUnique = (val?: string) => {
+      const clean = (val || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push(clean);
+      }
+    };
+    DEFAULT_SECTORS.forEach((s) => addUnique(String(s)));
+    customSectors.forEach((s) => addUnique(s));
+    projects.forEach((p) => addUnique(String(p.category || '')));
+    return list;
+  }, [customSectors, projects]);
 
   const [form, setForm] = useState({
     name: '',
@@ -61,8 +100,41 @@ export const AdminProjectsSection: React.FC = () => {
     status: 'completed' as ProjectItem['status'],
     image: LOCAL_MEDIA.projectMarinaTower as string,
     isFeatured: false,
+    enabled: true,
     description: '',
   });
+
+  const handleAddNewSector = () => {
+    const trimmed = newSectorInput.trim();
+    if (!trimmed) {
+      showToast('Please enter a sector or category name.', 'warning');
+      return;
+    }
+
+    const existingMatch = availableSectors.find(
+      (s) => s.toLowerCase() === trimmed.toLowerCase()
+    );
+
+    if (existingMatch) {
+      setForm((prev) => ({ ...prev, category: existingMatch }));
+      setNewSectorInput('');
+      setIsAddingSector(false);
+      showToast(`Selected existing sector "${existingMatch}".`, 'info');
+      return;
+    }
+
+    const updated = [...customSectors, trimmed];
+    setCustomSectors(updated);
+    try {
+      localStorage.setItem(CUSTOM_SECTORS_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore storage quota issues
+    }
+    setForm((prev) => ({ ...prev, category: trimmed }));
+    setNewSectorInput('');
+    setIsAddingSector(false);
+    showToast(`Added "${trimmed}" to Sector / Category dropdown.`, 'success');
+  };
 
   const filtered = projects.filter((p) => {
     const matchesSector = sectorFilter === 'ALL' || p.category === sectorFilter;
@@ -90,13 +162,18 @@ export const AdminProjectsSection: React.FC = () => {
       status: 'completed',
       image: LOCAL_MEDIA.projectMarinaTower,
       isFeatured: false,
+      enabled: true,
       description: '',
     });
+    setIsAddingSector(false);
+    setNewSectorInput('');
     setModalOpen(true);
   };
 
   const openEditModal = (proj: ProjectItem) => {
     setEditingId(proj.id);
+    setIsAddingSector(false);
+    setNewSectorInput('');
     setForm({
       name: proj.name || '',
       client: proj.client || '',
@@ -109,6 +186,7 @@ export const AdminProjectsSection: React.FC = () => {
       status: proj.status || 'completed',
       image: resolveArchitecturalImage(proj.image, `${proj.name} ${proj.category}`),
       isFeatured: Boolean(proj.isFeatured ?? proj.featured),
+      enabled: proj.enabled !== false,
       description: proj.description || '',
     });
     setModalOpen(true);
@@ -171,6 +249,17 @@ export const AdminProjectsSection: React.FC = () => {
     );
   };
 
+  const toggleEnabled = (proj: ProjectItem) => {
+    const next = proj.enabled === false;
+    updateProject(proj.id, { enabled: next });
+    showToast(
+      next
+        ? `"${proj.name}" is now visible on the live website.`
+        : `"${proj.name}" is now hidden from the live website.`,
+      'info'
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Bar */}
@@ -214,7 +303,7 @@ export const AdminProjectsSection: React.FC = () => {
             className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
           >
             <option value="ALL">All Sectors</option>
-            {SECTORS.map((s) => (
+            {availableSectors.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -251,10 +340,13 @@ export const AdminProjectsSection: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((proj, idx) => {
             const isFeatured = Boolean(proj.isFeatured ?? proj.featured);
+            const isEnabled = proj.enabled !== false;
             return (
               <div
                 key={proj.id}
-                className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between"
+                className={`bg-white border rounded-xl overflow-hidden flex flex-col justify-between transition ${
+                  isEnabled ? 'border-slate-200' : 'border-slate-200/80 opacity-65'
+                }`}
               >
                 <div>
                   <div className="relative h-40 bg-[#0B1F3A] overflow-hidden">
@@ -262,8 +354,13 @@ export const AdminProjectsSection: React.FC = () => {
                       src={resolveArchitecturalImage(proj.image, `${proj.name} ${proj.category}`, idx)}
                       alt={proj.name}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full object-cover ${isEnabled ? '' : 'grayscale'}`}
                     />
+                    {!isEnabled && (
+                      <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-slate-900/85 text-white text-[10px] font-bold uppercase tracking-wider">
+                        Disabled / Hidden
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleFeatured(proj)}
@@ -295,14 +392,27 @@ export const AdminProjectsSection: React.FC = () => {
                 </div>
 
                 <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(proj)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A] hover:text-[#B87308] cursor-pointer"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                    <span>Edit Details</span>
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(proj)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A] hover:text-[#B87308] cursor-pointer"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleEnabled(proj)}
+                      className={`inline-flex items-center gap-1 text-xs font-semibold cursor-pointer ${
+                        isEnabled ? 'text-emerald-700 hover:text-emerald-900' : 'text-slate-500 hover:text-[#0B1F3A]'
+                      }`}
+                      title={isEnabled ? 'Hide from website' : 'Show on website'}
+                    >
+                      {isEnabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      <span>{isEnabled ? 'Visible' : 'Hidden'}</span>
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => deleteProject(proj.id)}
@@ -327,14 +437,16 @@ export const AdminProjectsSection: React.FC = () => {
                   <th className="py-3 px-4">Location</th>
                   <th className="py-3 px-4 text-right">Value</th>
                   <th className="py-3 px-4 text-center">Homepage</th>
+                  <th className="py-3 px-4 text-center">Visible</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((proj) => {
                   const isFeatured = Boolean(proj.isFeatured ?? proj.featured);
+                  const isEnabled = proj.enabled !== false;
                   return (
-                    <tr key={proj.id} className="hover:bg-slate-50">
+                    <tr key={proj.id} className={`hover:bg-slate-50 ${isEnabled ? '' : 'opacity-60'}`}>
                       <td className="py-3 px-4 font-semibold text-[#0B1F3A]">{proj.name}</td>
                       <td className="py-3 px-4 text-slate-600">{proj.client}</td>
                       <td className="py-3 px-4 text-slate-500">{proj.location}</td>
@@ -350,6 +462,18 @@ export const AdminProjectsSection: React.FC = () => {
                           }`}
                         >
                           <Star className={`w-4 h-4 ${isFeatured ? 'fill-current' : ''}`} />
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleEnabled(proj)}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                            isEnabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          {isEnabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                          <span>{isEnabled ? 'On' : 'Off'}</span>
                         </button>
                       </td>
                       <td className="py-3 px-4 text-right space-x-3 whitespace-nowrap">
@@ -444,22 +568,71 @@ export const AdminProjectsSection: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Sector / Category
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Sector / Category
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAddingSector((prev) => !prev);
+                        setNewSectorInput('');
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#00448C] hover:text-[#0B1F3A] cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>{isAddingSector ? 'Close' : 'Add New'}</span>
+                    </button>
+                  </div>
+
                   <select
                     value={form.category}
-                    onChange={(e) =>
-                      setForm({ ...form, category: e.target.value as ProjectItem['category'] })
-                    }
+                    onChange={(e) => {
+                      if (e.target.value === '__ADD_NEW_SECTOR__') {
+                        setIsAddingSector(true);
+                        setNewSectorInput('');
+                        return;
+                      }
+                      setForm({ ...form, category: e.target.value as ProjectItem['category'] });
+                    }}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-[#0B1F3A] bg-white focus:outline-none focus:border-[#0B1F3A]"
                   >
-                    {SECTORS.map((s) => (
+                    {availableSectors.map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
                     ))}
+                    <option value="__ADD_NEW_SECTOR__">+ Add New Sector / Category...</option>
                   </select>
+
+                  {isAddingSector && (
+                    <div className="mt-2 p-2.5 rounded-lg bg-[#F5F9FE] border border-[#00448C]/20 flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newSectorInput}
+                        onChange={(e) => setNewSectorInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddNewSector();
+                          } else if (e.key === 'Escape') {
+                            setIsAddingSector(false);
+                            setNewSectorInput('');
+                          }
+                        }}
+                        placeholder="e.g. Healthcare, Aviation, Oil & Gas"
+                        autoFocus
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md bg-white border border-slate-200 text-xs text-[#0B1F3A] focus:outline-none focus:border-[#00448C]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddNewSector}
+                        className="px-3 py-1.5 rounded-md bg-[#0B1F3A] hover:bg-[#16345C] text-white text-xs font-semibold shrink-0 cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -556,17 +729,31 @@ export const AdminProjectsSection: React.FC = () => {
                 </div>
               </div>
 
-              <label className="flex items-center gap-2.5 pt-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.isFeatured}
-                  onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
-                  className="w-4 h-4 rounded accent-[#0B1F3A]"
-                />
-                <span className="text-xs font-semibold text-[#0B1F3A]">
-                  Highlight this project on the Homepage
-                </span>
-              </label>
+              <div className="flex flex-wrap items-center gap-6 pt-2">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.isFeatured}
+                    onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                    className="w-4 h-4 rounded accent-[#0B1F3A]"
+                  />
+                  <span className="text-xs font-semibold text-[#0B1F3A]">
+                    Highlight on Homepage
+                  </span>
+                </label>
+
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.enabled}
+                    onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+                    className="w-4 h-4 rounded accent-emerald-600"
+                  />
+                  <span className="text-xs font-semibold text-[#0B1F3A]">
+                    Visible on live website
+                  </span>
+                </label>
+              </div>
 
               <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                 <button

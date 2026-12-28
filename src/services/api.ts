@@ -3,17 +3,32 @@
  * Production API client connecting frontend to Hostinger PHP/MySQL backend
  */
 
-import { ProjectItem, BlogPost, ChatTag, ChatSession, Quotation, ChatMessage, BrandingConfig, RFQLineItem } from '../types';
+import { ProjectItem, BlogPost, ChatTag, ChatSession, Quotation, ChatMessage, BrandingConfig, RFQLineItem, SocialLinkItem } from '../types';
 
 const API_BASE = '/api';
 
+// In-memory session token (never written to localStorage/sessionStorage)
+let inMemoryAuthToken: string | null = null;
+
+export function setAdminSessionToken(token: string | null) {
+  inMemoryAuthToken = token;
+}
+
+export function getAdminSessionToken(): string | null {
+  return inMemoryAuthToken;
+}
+
 /**
- * Generic fetch wrapper with graceful error handling and timeout
+ * Generic fetch wrapper with graceful error handling and fast timeout
  */
 async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T | null> {
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+    const authHeader: Record<string, string> = inMemoryAuthToken
+      ? { Authorization: `Bearer ${inMemoryAuthToken}` }
+      : {};
 
     const res = await fetch(`${API_BASE}/${endpoint}`, {
       ...options,
@@ -21,6 +36,7 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
       credentials: 'same-origin',
       headers: {
         'Accept': 'application/json',
+        ...authHeader,
         ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...(options.headers || {})
       }
@@ -32,7 +48,12 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
       if (res.status === 401) {
         return { success: false, unauthorized: true } as unknown as T;
       }
-      return null;
+      try {
+        const errBody = await res.json();
+        return errBody as T;
+      } catch {
+        return null;
+      }
     }
 
     const contentType = res.headers.get('content-type') || '';
@@ -42,7 +63,6 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
 
     return await res.json();
   } catch {
-    // Gracefully handle dev environments without PHP running
     return null;
   }
 }
@@ -51,6 +71,27 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
 // 1. Content & Catalog API
 // ==============================================================================
 export const contentApi = {
+  /**
+   * Single fast batched request returning all published website data from SQL
+   */
+  async getBootstrap(): Promise<Record<string, any> | null> {
+    const res = await fetchApi<{ success: boolean; data: Record<string, any> }>('content.php?type=bootstrap');
+    return res && res.success && res.data ? res.data : null;
+  },
+
+  async getSocialLinks(): Promise<SocialLinkItem[] | null> {
+    const res = await fetchApi<{ success: boolean; data: SocialLinkItem[] }>('content.php?type=social_links');
+    return res && res.success && Array.isArray(res.data) ? res.data : null;
+  },
+
+  async saveSocialLinks(links: SocialLinkItem[]): Promise<boolean> {
+    const res = await fetchApi<{ success: boolean }>('content.php?type=social_links', {
+      method: 'POST',
+      body: JSON.stringify({ links })
+    });
+    return !!(res && res.success);
+  },
+
   async getProjects(): Promise<ProjectItem[] | null> {
     const res = await fetchApi<{ success: boolean; data: ProjectItem[] }>('content.php?type=projects');
     return res && res.success && Array.isArray(res.data) ? res.data : null;
@@ -479,28 +520,43 @@ export interface AdminUser {
 }
 
 export const authApi = {
-  async checkSession(): Promise<{ authenticated: boolean; user?: AdminUser }> {
-    const res = await fetchApi<{ success: boolean; authenticated: boolean; user?: AdminUser }>('auth.php?action=check');
+  async checkSession(): Promise<{ authenticated: boolean; user?: AdminUser; needsSetup?: boolean }> {
+    const res = await fetchApi<{ success: boolean; authenticated: boolean; user?: AdminUser; needsSetup?: boolean }>('auth.php?action=check');
     if (res && res.authenticated) {
-      return { authenticated: true, user: res.user };
+      return { authenticated: true, user: res.user, needsSetup: false };
     }
-    return { authenticated: false };
+    return { authenticated: false, needsSetup: Boolean(res?.needsSetup) };
   },
 
-  async login(username: string, password: string): Promise<{ success: boolean; error?: string; user?: AdminUser }> {
-    const res = await fetchApi<{ success: boolean; message?: string; error?: string; user?: AdminUser }>('auth.php?action=login', {
+  async login(username: string, password: string): Promise<{ success: boolean; error?: string; user?: AdminUser; token?: string }> {
+    const res = await fetchApi<{ success: boolean; message?: string; error?: string; user?: AdminUser; token?: string }>('auth.php?action=login', {
       method: 'POST',
       body: JSON.stringify({ username, password })
     });
 
     if (res && res.success) {
-      return { success: true, user: res.user };
+      if (res.token) setAdminSessionToken(res.token);
+      return { success: true, user: res.user, token: res.token };
     }
-    return { success: false, error: res?.error || 'Invalid credentials or connection issue' };
+    return { success: false, error: res?.error || 'Invalid username or password.' };
+  },
+
+  async setupAdmin(payload: { username: string; password: string; name?: string; email?: string }): Promise<{ success: boolean; error?: string; user?: AdminUser; token?: string }> {
+    const res = await fetchApi<{ success: boolean; error?: string; user?: AdminUser; token?: string }>('auth.php?action=setup', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+
+    if (res && res.success) {
+      if (res.token) setAdminSessionToken(res.token);
+      return { success: true, user: res.user, token: res.token };
+    }
+    return { success: false, error: res?.error || 'Unable to configure administrator credentials.' };
   },
 
   async logout(): Promise<void> {
     await fetchApi('auth.php?action=logout', { method: 'POST' });
+    setAdminSessionToken(null);
   },
 
   async verifySlug(candidateSlug: string): Promise<{ valid: boolean }> {
@@ -610,6 +666,13 @@ export const mediaApi = {
   async getMediaList(): Promise<any[] | null> {
     const res = await fetchApi<{ success: boolean; data: any[] }>('media.php');
     return res && res.success && Array.isArray(res.data) ? res.data : null;
+  },
+
+  async deleteMedia(id: number): Promise<boolean> {
+    const res = await fetchApi<{ success: boolean }>(`media.php?id=${encodeURIComponent(String(id))}`, {
+      method: 'DELETE'
+    });
+    return !!(res && res.success);
   }
 };
 

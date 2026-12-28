@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Quotation } from '../../types';
+import { SERVICE_PILLARS } from '../../data/seedData';
 import { X, FileText, CheckCircle2, Building, ShieldCheck, ArrowRight, Clock, Send } from 'lucide-react';
 
 export const QuoteModal: React.FC = () => {
-  const { isQuoteModalOpen, setIsQuoteModalOpen, addQuotation, showToast } = useApp();
+  const { isQuoteModalOpen, setIsQuoteModalOpen, addQuotation, showToast, servicesContent } = useApp();
+
+  const availableServices = (
+    Array.isArray(servicesContent) && servicesContent.length > 0 ? servicesContent : SERVICE_PILLARS
+  )
+    .filter((s) => s.enabled !== false)
+    .map((s) => s.title);
 
   const [customerName, setCustomerName] = useState('');
   const [companyName, setCompanyName] = useState('');
@@ -13,10 +20,9 @@ export const QuoteModal: React.FC = () => {
   const [projectTitle, setProjectTitle] = useState('');
   const [city, setCity] = useState('');
   const [sector, setSector] = useState('Real Estate & Development');
-  const [selectedServices, setSelectedServices] = useState<string[]>([
-    'Design Consultancy',
-    'Commercial Management & BOQ'
-  ]);
+  const [selectedServices, setSelectedServices] = useState<string[]>(() =>
+    availableServices.length > 0 ? [availableServices[0]] : []
+  );
   const [approxAreaSqFt, setApproxAreaSqFt] = useState('');
   const [estimatedDurationMonths, setEstimatedDurationMonths] = useState('');
   const [projectBrief, setProjectBrief] = useState('');
@@ -25,17 +31,6 @@ export const QuoteModal: React.FC = () => {
   const [submittedRfqNumber, setSubmittedRfqNumber] = useState('');
 
   if (!isQuoteModalOpen) return null;
-
-  const availableServices = [
-    'Design Consultancy (Architectural, Structural, MEP)',
-    'Commercial Management & BOQ (FIDIC Standards)',
-    'Project Management & Site Supervision',
-    'Quantity Surveying & Interim Valuations',
-    'Telecom Tower & 5G Infrastructure Engineering',
-    'Solar PV & Microgrid Clean Energy Feasibility',
-    'Pre-Design Feasibility & Zoning Approvals',
-    'Claims Defense & Contract Dispute Arbitration'
-  ];
 
   const handleToggleService = (srv: string) => {
     setSelectedServices((prev) =>
@@ -158,12 +153,17 @@ export const QuoteModal: React.FC = () => {
                 <span className="font-bold text-[#0B1F3A]">{email}</span>
               </div>
               <div className="pt-2 border-t border-slate-200 text-emerald-700 font-semibold flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
+                <Clock className="w-3.5 h-3.5 shrink-0" />
                 <span>Our team will prepare a formal priced quotation and email it to you within 24 hours.</span>
               </div>
             </div>
 
-            <div className="pt-4">
+            <div className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#F5F9FE] border border-[#00448C]/15 text-xs font-medium text-[#0B1F3A] max-w-md mx-auto">
+              <ShieldCheck className="w-4 h-4 text-[#00448C] shrink-0" />
+              <span>Note: We respect your data privacy while handling the services</span>
+            </div>
+
+            <div className="pt-2">
               <button
                 type="button"
                 onClick={handleClose}
@@ -308,7 +308,7 @@ export const QuoteModal: React.FC = () => {
               {/* Required Consulting Disciplines Multi-select */}
               <div className="mb-4">
                 <label className="block font-bold text-xs text-slate-700 mb-2 uppercase">
-                  Required Consulting Services (Select all that apply)
+                  Discipline Required (Select all that apply)
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   {availableServices.map((srv) => {

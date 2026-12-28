@@ -11,8 +11,9 @@ interface ClientsSectionProps {
 
 export const ClientsSection: React.FC<ClientsSectionProps> = ({ sectionConfig }) => {
   const { setPage, clientsContent } = useApp();
-  const displayClients =
-    clientsContent && clientsContent.length > 0 ? clientsContent : SEED_CLIENTS;
+  const displayClients = (
+    clientsContent && clientsContent.length > 0 ? clientsContent : SEED_CLIENTS
+  ).filter((c) => c.enabled !== false);
 
   return (
     <section className="py-20 lg:py-24 bg-[#F8FAFC] border-y border-slate-200/80">

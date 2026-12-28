@@ -8,8 +8,9 @@ export const ClientsPage: React.FC = () => {
   const { setIsQuoteModalOpen, clientsContent } = useApp();
   const [activeSector, setActiveSector] = useState<string>('ALL');
 
-  const allClients =
-    clientsContent && clientsContent.length > 0 ? clientsContent : SEED_CLIENTS;
+  const allClients = (
+    clientsContent && clientsContent.length > 0 ? clientsContent : SEED_CLIENTS
+  ).filter((c) => c.enabled !== false);
 
   const sectors = useMemo(() => {
     const unique = Array.from(new Set(allClients.map((c) => c.sector).filter(Boolean)));

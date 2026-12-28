@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { ShieldCheck, Award, Target, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { LOCAL_MEDIA } from '../../utils/mediaAssets';
+import { LOCAL_MEDIA, withBasePath } from '../../utils/mediaAssets';
 
 export const AboutPage: React.FC = () => {
   const { aboutContent, aboutTeam, setPage, setIsQuoteModalOpen } = useApp();
@@ -183,15 +183,17 @@ export const AboutPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {aboutTeam.map((member) => (
+            {aboutTeam
+              .filter((member) => member.enabled !== false)
+              .map((member) => (
               <div
                 key={member.id}
                 className="bg-[#F8FAFC] border border-slate-200/90 rounded-xl p-6 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-4">
-                  {member.image ? (
+                  {member.image?.trim() ? (
                     <img
-                      src={member.image}
+                      src={withBasePath(member.image)}
                       alt={member.name}
                       referrerPolicy="no-referrer"
                       className="w-16 h-16 rounded-xl object-cover border border-slate-200"

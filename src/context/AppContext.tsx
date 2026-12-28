@@ -15,6 +15,7 @@ import {
   ServiceDetail,
   ClientPartner,
   FaqItem,
+  SocialLinkItem,
 } from '../types';
 import {
   INITIAL_PROJECTS,
@@ -132,6 +133,8 @@ interface AppContextType {
   setNavigationConfig: React.Dispatch<React.SetStateAction<any[]>>;
   footerConfig: any;
   setFooterConfig: React.Dispatch<React.SetStateAction<any>>;
+  socialLinks: SocialLinkItem[];
+  setSocialLinks: React.Dispatch<React.SetStateAction<SocialLinkItem[]>>;
   isContentLoading: boolean;
 
   // Shared CMS Save Actions
@@ -143,6 +146,7 @@ interface AppContextType {
   saveFaqsContent: (faqs: FaqItem[]) => Promise<boolean>;
   saveWebsiteSettings: (settings: Record<string, any>) => Promise<boolean>;
   saveNavigationConfig: (nav: any, footer?: any) => Promise<boolean>;
+  saveSocialLinks: (links: SocialLinkItem[]) => Promise<boolean>;
   refreshAllContent: () => Promise<void>;
 
   // Toasts
@@ -240,13 +244,28 @@ const normalizeServiceItem = (item: any, idx = 0): ServiceDetail => {
     title: item?.title || fallback?.title || 'Engineering Service',
     shortDesc: item?.shortDesc || item?.description || item?.headline || fallback?.shortDesc || '',
     iconName: item?.iconName || item?.icon || fallback?.iconName || 'Building2',
+    enabled: item?.enabled !== false,
     stages,
   };
 };
 
 const normalizeServicesList = (list: any): ServiceDetail[] => {
   if (!Array.isArray(list) || list.length === 0) return SERVICE_PILLARS;
-  return list.filter(Boolean).map((item, idx) => normalizeServiceItem(item, idx));
+  const normalized = list
+    .filter(Boolean)
+    .filter((item) => item?.id !== 'procurement' && item?.slug !== 'procurement-strategy')
+    .map((item, idx) => normalizeServiceItem(item, idx));
+
+  // Ensure newly added core pillars (Structural & MEP, TPI Services, Mechanical Trading)
+  // are automatically present even when a returning browser has an older cached list.
+  const existingIds = new Set(normalized.map((s) => s.id));
+  const existingSlugs = new Set(normalized.map((s) => s.slug));
+  for (const pillar of SERVICE_PILLARS) {
+    if (!existingIds.has(pillar.id) && !existingSlugs.has(pillar.slug)) {
+      normalized.push(pillar);
+    }
+  }
+  return normalized;
 };
 
 const DEFAULT_BRAND_LOGO = '/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png';
@@ -484,6 +503,64 @@ const DEFAULT_WEBSITE_SETTINGS: Record<string, any> = {
   office_address: 'P. O. Box 7970, SAIF Zone, Sharjah, United Arab Emirates',
 };
 
+const DEFAULT_SOCIAL_LINKS: SocialLinkItem[] = [
+  {
+    id: 'social-linkedin',
+    platform: 'linkedin',
+    label: 'LinkedIn',
+    url: 'https://www.linkedin.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: true,
+  },
+  {
+    id: 'social-whatsapp',
+    platform: 'whatsapp',
+    label: 'WhatsApp (+91 8105233700)',
+    url: 'https://wa.me/918105233700?text=Hello%20TC%20Consultancy,%20I%20would%20like%20to%20inquire%20about%20your%20engineering%20consultancy%20services.',
+    enabled: true,
+    showInFooter: true,
+    showInContact: true,
+    showFloating: true,
+  },
+  {
+    id: 'social-twitter',
+    platform: 'twitter',
+    label: 'X (Twitter)',
+    url: 'https://x.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: false,
+  },
+  {
+    id: 'social-facebook',
+    platform: 'facebook',
+    label: 'Facebook',
+    url: 'https://www.facebook.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: false,
+  },
+  {
+    id: 'social-instagram',
+    platform: 'instagram',
+    label: 'Instagram',
+    url: 'https://www.instagram.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: false,
+  },
+  {
+    id: 'social-youtube',
+    platform: 'youtube',
+    label: 'YouTube',
+    url: 'https://www.youtube.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: false,
+  },
+];
+
 const applyFaviconToHead = (url?: string) => {
   if (typeof document === 'undefined') return;
   try {
@@ -580,7 +657,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [navigationConfig, setNavigationConfig] = useState<any[]>([]);
   const [footerConfig, setFooterConfig] = useState<any>(null);
-  const [isContentLoading, setIsContentLoading] = useState<boolean>(true);
+  const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>(() =>
+    safeParseLocalStorage('tc_social_links', DEFAULT_SOCIAL_LINKS)
+  );
+  const [isContentLoading, setIsContentLoading] = useState<boolean>(false);
 
   const [activeSessionId, setActiveSessionId] = useState<string>('session-101');
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
@@ -666,104 +746,119 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     safeSetLocalStorage('tc_website_settings', websiteSettings);
   }, [websiteSettings]);
 
-  // Comprehensive Refresh of all Published Content from the Shared Backend
+  useEffect(() => {
+    safeSetLocalStorage('tc_social_links', socialLinks);
+  }, [socialLinks]);
+
+  // Single-request fast hydration of all published SQL content
   const refreshAllContent = useCallback(async () => {
     setIsContentLoading(true);
     try {
-      const [
-        liveBranding,
-        liveProjects,
-        liveBlogs,
-        liveTags,
-        liveQuotes,
-        liveSections,
-        liveAbout,
-        liveServices,
-        liveClients,
-        liveCareers,
-        liveFaqs,
-        liveSettings,
-        liveNav
-      ] = await Promise.allSettled([
-        contentApi.getBranding(),
-        contentApi.getProjects(),
-        contentApi.getBlogPosts(),
-        contentApi.getChatTags(),
-        enquiriesApi.getQuotations(),
-        contentApi.getPageSections('home'),
-        contentApi.getAboutContent(),
-        contentApi.getServicesContent(),
-        contentApi.getClients(),
-        contentApi.getCareers(),
-        contentApi.getFaqs(),
-        contentApi.getSettings(),
-        contentApi.getNavigationConfig()
-      ]);
+      const boot = await contentApi.getBootstrap();
+      if (boot) {
+        if (boot.branding) {
+          setBranding((prev) => ({
+            ...prev,
+            ...boot.branding,
+            siteLogoUrl: boot.branding.siteLogoUrl || prev.siteLogoUrl || DEFAULT_BRANDING.siteLogoUrl,
+            siteLogoMobileUrl: boot.branding.siteLogoMobileUrl || prev.siteLogoMobileUrl || DEFAULT_BRANDING.siteLogoMobileUrl,
+          }));
+          if (boot.branding.siteFaviconUrl) {
+            applyFaviconToHead(boot.branding.siteFaviconUrl);
+          }
+        }
+        if (Array.isArray(boot.projects) && boot.projects.length > 0) {
+          setProjects(boot.projects.map((p: any, idx: number) => normalizeProjectItem(p, idx)));
+        }
+        if (Array.isArray(boot.blogs) && boot.blogs.length > 0) {
+          setBlogPosts(boot.blogs.map((b: any, idx: number) => normalizeBlogPost(b, idx)));
+        }
+        if (Array.isArray(boot.chat_tags) && boot.chat_tags.length > 0) {
+          setChatTags(boot.chat_tags);
+        }
+        if (Array.isArray(boot.page_sections_home) && boot.page_sections_home.length > 0) {
+          setHomepageSections(
+            boot.page_sections_home.map((sec: any) =>
+              sec?.id === 'hero'
+                ? { ...sec, imageUrl: resolveArchitecturalImage(sec.imageUrl, 'hero dubai skyline', 0) }
+                : sec
+            )
+          );
+        }
+        if (boot.page_about_content) {
+          setAboutContent(boot.page_about_content);
+        }
+        if (Array.isArray(boot.page_about_team) && boot.page_about_team.length > 0) {
+          setAboutTeam(
+            boot.page_about_team.map((m: any) => ({
+              ...m,
+              enabled: m?.enabled !== false,
+              image: m?.image && !String(m.image).includes('images.unsplash.com') ? String(m.image) : '',
+            }))
+          );
+        }
+        if (Array.isArray(boot.services) && boot.services.length > 0) {
+          setServicesContent(normalizeServicesList(boot.services));
+        }
+        if (Array.isArray(boot.clients) && boot.clients.length > 0) {
+          setClientsContent(boot.clients.map((c: any) => ({ ...c, enabled: c?.enabled !== false })));
+        }
+        if (Array.isArray(boot.careers) && boot.careers.length > 0) {
+          setCareersJobs(boot.careers.map((j: any) => ({ ...j, enabled: j?.enabled !== false })));
+        }
+        if (Array.isArray(boot.faqs) && boot.faqs.length > 0) {
+          setFaqsContent(boot.faqs.map((f: any) => ({ ...f, enabled: f?.enabled !== false })));
+        }
+        if (boot.settings && typeof boot.settings === 'object') {
+          setWebsiteSettings((prev) => ({ ...prev, ...boot.settings }));
+        }
+        if (Array.isArray(boot.navigation_config) && boot.navigation_config.length > 0) {
+          setNavigationConfig(boot.navigation_config);
+        }
+        if (boot.footer_config) {
+          setFooterConfig(boot.footer_config);
+        }
+        if (Array.isArray(boot.social_links) && boot.social_links.length > 0) {
+          setSocialLinks(boot.social_links);
+        }
+        return;
+      }
+
+      // Graceful fallback if connected to an older API instance without bootstrap
+      const [liveBranding, liveProjects, liveSections, liveServices, liveClients, liveSocial] =
+        await Promise.allSettled([
+          contentApi.getBranding(),
+          contentApi.getProjects(),
+          contentApi.getPageSections('home'),
+          contentApi.getServicesContent(),
+          contentApi.getClients(),
+          contentApi.getSocialLinks(),
+        ]);
 
       if (liveBranding.status === 'fulfilled' && liveBranding.value) {
         setBranding((prev) => ({
           ...prev,
           ...liveBranding.value,
           siteLogoUrl: liveBranding.value.siteLogoUrl || prev.siteLogoUrl || DEFAULT_BRANDING.siteLogoUrl,
-          siteLogoMobileUrl: liveBranding.value.siteLogoMobileUrl || prev.siteLogoMobileUrl || DEFAULT_BRANDING.siteLogoMobileUrl,
         }));
-        if (liveBranding.value.siteFaviconUrl) {
-          applyFaviconToHead(liveBranding.value.siteFaviconUrl);
-        }
       }
-      if (liveProjects.status === 'fulfilled' && liveProjects.value && liveProjects.value.length > 0) {
+      if (liveProjects.status === 'fulfilled' && liveProjects.value?.length) {
         setProjects(liveProjects.value.map((p: any, idx: number) => normalizeProjectItem(p, idx)));
       }
-      if (liveBlogs.status === 'fulfilled' && liveBlogs.value && liveBlogs.value.length > 0) {
-        setBlogPosts(liveBlogs.value.map((b: any, idx: number) => normalizeBlogPost(b, idx)));
+      if (liveSections.status === 'fulfilled' && Array.isArray(liveSections.value) && liveSections.value.length) {
+        setHomepageSections(liveSections.value);
       }
-      if (liveTags.status === 'fulfilled' && liveTags.value && liveTags.value.length > 0) {
-        setChatTags(liveTags.value);
-      }
-      if (liveQuotes.status === 'fulfilled' && liveQuotes.value && liveQuotes.value.length > 0) {
-        setQuotations(liveQuotes.value);
-      }
-      if (liveSections.status === 'fulfilled' && liveSections.value && Array.isArray(liveSections.value) && liveSections.value.length > 0) {
-        setHomepageSections(
-          liveSections.value.map((sec: any) =>
-            sec?.id === 'hero'
-              ? { ...sec, imageUrl: resolveArchitecturalImage(sec.imageUrl, 'hero dubai skyline', 0) }
-              : sec
-          )
-        );
-      }
-      if (liveAbout.status === 'fulfilled' && liveAbout.value) {
-        if (liveAbout.value.page_about_content) setAboutContent(liveAbout.value.page_about_content);
-        if (liveAbout.value.page_about_team && Array.isArray(liveAbout.value.page_about_team) && liveAbout.value.page_about_team.length > 0) {
-          setAboutTeam(
-            liveAbout.value.page_about_team.map((m: any) => ({
-              ...m,
-              image: m?.image && !String(m.image).includes('images.unsplash.com') ? String(m.image) : '',
-            }))
-          );
-        }
-      }
-      if (liveServices.status === 'fulfilled' && liveServices.value && Array.isArray(liveServices.value) && liveServices.value.length > 0) {
+      if (liveServices.status === 'fulfilled' && liveServices.value?.length) {
         setServicesContent(normalizeServicesList(liveServices.value));
       }
-      if (liveClients.status === 'fulfilled' && liveClients.value && Array.isArray(liveClients.value) && liveClients.value.length > 0) {
+      if (liveClients.status === 'fulfilled' && liveClients.value?.length) {
         setClientsContent(liveClients.value);
       }
-      if (liveCareers.status === 'fulfilled' && liveCareers.value && Array.isArray(liveCareers.value) && liveCareers.value.length > 0) {
-        setCareersJobs(liveCareers.value);
-      }
-      if (liveFaqs.status === 'fulfilled' && liveFaqs.value && Array.isArray(liveFaqs.value) && liveFaqs.value.length > 0) {
-        setFaqsContent(liveFaqs.value);
-      }
-      if (liveSettings.status === 'fulfilled' && liveSettings.value) {
-        setWebsiteSettings((prev) => ({ ...prev, ...liveSettings.value }));
-      }
-      if (liveNav.status === 'fulfilled' && liveNav.value) {
-        if (liveNav.value.navigation_config) setNavigationConfig(liveNav.value.navigation_config);
-        if (liveNav.value.footer_config) setFooterConfig(liveNav.value.footer_config);
+      if (liveSocial.status === 'fulfilled' && liveSocial.value?.length) {
+        setSocialLinks(liveSocial.value);
       }
     } catch {
-      // Keep existing data on transient network failure
+      // Keep cached data on transient network failure
     } finally {
       setIsContentLoading(false);
     }
@@ -875,6 +970,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return true;
     }
     showToast('Failed to save navigation to backend', 'error');
+    return false;
+  };
+
+  const saveSocialLinks = async (links: SocialLinkItem[]): Promise<boolean> => {
+    const ok = await contentApi.saveSocialLinks(links);
+    if (ok) {
+      setSocialLinks(links);
+      showToast('Social media links saved to SQL & published', 'success');
+      return true;
+    }
+    showToast('Failed to save social media links to backend', 'error');
     return false;
   };
 
@@ -1394,6 +1500,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setNavigationConfig,
         footerConfig,
         setFooterConfig,
+        socialLinks,
+        setSocialLinks,
         isContentLoading,
         // Shared CMS Save Actions
         saveHomepageSections,
@@ -1404,6 +1512,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         saveFaqsContent,
         saveWebsiteSettings,
         saveNavigationConfig,
+        saveSocialLinks,
         refreshAllContent,
         toasts,
         showToast,

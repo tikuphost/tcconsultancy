@@ -28,6 +28,23 @@ export function withBasePath(rawUrl?: string): string {
   return `${base}${normalized}`;
 }
 
+/**
+ * Validates external URLs for social links and partner links to prevent unsafe schemes.
+ */
+export function sanitizeExternalUrl(rawUrl?: string): string {
+  const url = (rawUrl || '').trim();
+  if (!url) return '';
+  if (
+    url.startsWith('https://') ||
+    url.startsWith('http://') ||
+    url.startsWith('mailto:') ||
+    url.startsWith('tel:')
+  ) {
+    return url;
+  }
+  return '';
+}
+
 export const DEFAULT_BRAND_LOGO_PATH = '/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png';
 
 export const LOCAL_MEDIA = {
@@ -179,6 +196,7 @@ export function normalizeProjectItem(item: any, idx: number = 0): ProjectItem {
     status: item?.status === 'in_progress' || item?.status === 'upcoming' ? item.status : 'completed',
     image: resolveArchitecturalImage(item?.image, hint, idx),
     isFeatured: Boolean(item?.isFeatured ?? item?.featured),
+    enabled: item?.enabled !== false && item?.enabled !== 0 && item?.is_enabled !== 0,
     coordinates: normalizeProjectCoordinates(item?.coordinates, location, name.split(',')[0]),
     year: item?.year ? String(item.year) : '2022',
     description: item?.description ? String(item.description) : undefined,

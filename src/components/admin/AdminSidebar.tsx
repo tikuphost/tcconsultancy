@@ -26,14 +26,17 @@ import {
   ChevronRight,
   Database,
   Tag,
+  Share2,
   X,
 } from 'lucide-react';
+import type { AdminUser } from '../../services/api';
 
 interface AdminSidebarProps {
   currentTab: string;
   onSelectTab: (tab: string) => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
+  currentUser?: AdminUser | null;
 }
 
 interface NavItem {
@@ -53,6 +56,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onSelectTab,
   mobileOpen = false,
   onCloseMobile,
+  currentUser,
 }) => {
   const { chatSessions, quotations, blogPosts, branding } = useApp();
 
@@ -74,22 +78,22 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       items: [{ id: 'dashboard', label: 'Overview', icon: LayoutDashboard }],
     },
     {
-      label: 'Edit Website Content',
+      label: 'Website Sections & Pages',
       items: [
-        { id: 'homepage', label: 'Homepage & Banners', icon: Sliders },
-        { id: 'projects', label: 'Projects Portfolio', icon: Building2 },
-        { id: 'clients', label: 'Clients & Logos', icon: Users },
-        { id: 'services', label: 'Services', icon: Compass },
-        { id: 'about', label: 'About & Team', icon: Building },
-        { id: 'careers', label: 'Careers & Jobs', icon: Briefcase },
+        { id: 'homepage', label: 'Home & Hero Banners', icon: Sliders },
+        { id: 'about', label: 'About & Leadership Team', icon: Building },
+        { id: 'services', label: 'Services & Capabilities', icon: Compass },
+        { id: 'projects', label: 'Projects', icon: Building2 },
+        { id: 'clients', label: 'Clients', icon: Users },
+        { id: 'careers', label: 'Careers', icon: Briefcase },
         {
           id: 'blog',
-          label: 'Blog & Articles',
+          label: 'Blog',
           icon: Newspaper,
           badge: pendingPosts > 0 ? pendingPosts : undefined,
         },
         { id: 'faqs', label: 'FAQs', icon: HelpCircle },
-        { id: 'pages', label: 'All Pages Editor', icon: Globe },
+        { id: 'pages', label: 'All Pages Overview', icon: Globe },
       ],
     },
     {
@@ -97,7 +101,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       items: [
         {
           id: 'quotations',
-          label: 'Quote Requests',
+          label: 'RFQ / Quote Requests',
           icon: FileText,
           badge: pendingRFQs > 0 ? pendingRFQs : undefined,
         },
@@ -107,15 +111,16 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: MessageCircle,
           badge: totalUnreadChats > 0 ? totalUnreadChats : undefined,
         },
-        { id: 'contact', label: 'Contact Messages', icon: MessageSquare },
+        { id: 'contact', label: 'Contact Inquiries', icon: MessageSquare },
       ],
     },
     {
-      label: 'Look & Settings',
+      label: 'Brand, Channels & SQL',
       items: [
+        { id: 'social', label: 'Social Media Links', icon: Share2 },
         { id: 'branding', label: 'Logo & Branding', icon: Palette },
-        { id: 'navigation', label: 'Menu & Footer', icon: Menu },
-        { id: 'media', label: 'Photos & Files', icon: ImageIcon },
+        { id: 'navigation', label: 'Header Menu & Footer', icon: Menu },
+        { id: 'media', label: 'Media Library (SQL)', icon: ImageIcon },
         { id: 'settings', label: 'Office & Contact Info', icon: Settings },
       ],
     },
@@ -240,12 +245,16 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       {/* Quiet Signed-In Footer */}
       <div className="p-4 border-t border-slate-200 bg-slate-50/70">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#0B1F3A] text-[#F5A623] flex items-center justify-center font-heading font-bold text-xs shrink-0">
-            TC
+          <div className="w-8 h-8 rounded-full bg-[#0B1F3A] text-[#F5A623] flex items-center justify-center font-heading font-bold text-xs shrink-0 uppercase">
+            {(currentUser?.name || currentUser?.username || 'TC').slice(0, 2)}
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#0B1F3A] truncate">Director Desk</div>
-            <div className="text-[11px] text-slate-500 truncate">Full Website Access</div>
+            <div className="text-xs font-semibold text-[#0B1F3A] truncate">
+              {currentUser?.name || currentUser?.username || 'Administrator'}
+            </div>
+            <div className="text-[11px] text-slate-500 truncate">
+              {currentUser?.role ? currentUser.role.replace('_', ' ') : 'Super Admin'}
+            </div>
           </div>
         </div>
       </div>

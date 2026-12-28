@@ -26,6 +26,7 @@ switch ($action) {
             json_response([
                 'success'       => true,
                 'authenticated' => true,
+                'needsSetup'    => false,
                 'user'          => [
                     'id'       => $_SESSION['tc_admin_id'],
                     'username' => $_SESSION['tc_admin_username'],
@@ -35,11 +36,76 @@ switch ($action) {
                 ]
             ]);
         } else {
+            $adminCount = 0;
+            try {
+                $cntStmt = $pdo->query("SELECT COUNT(*) FROM admins");
+                $adminCount = (int)$cntStmt->fetchColumn();
+            } catch (Exception $e) {
+                $adminCount = 0;
+            }
             json_response([
                 'success'       => true,
-                'authenticated' => false
+                'authenticated' => false,
+                'needsSetup'    => ($adminCount === 0)
             ]);
         }
+        break;
+
+    case 'setup':
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            json_response(['success' => false, 'error' => 'Method not allowed'], 405);
+        }
+
+        // Only allow initial setup when zero admin accounts exist
+        $cntStmt = $pdo->query("SELECT COUNT(*) FROM admins");
+        if ((int)$cntStmt->fetchColumn() > 0) {
+            json_response(['success' => false, 'error' => 'An administrator account already exists. Please sign in.'], 403);
+        }
+
+        $input = get_json_input();
+        $username = trim($input['username'] ?? '');
+        $email = filter_var(trim($input['email'] ?? ''), FILTER_VALIDATE_EMAIL);
+        $name = sanitize_string($input['name'] ?? 'Managing Director');
+        $password = (string)($input['password'] ?? '');
+
+        if (!preg_match('/^[a-zA-Z0-9_.-]{3,64}$/', $username)) {
+            json_response(['success' => false, 'error' => 'Username must be 3-64 characters (letters, numbers, _, ., -).'], 400);
+        }
+        if (!$email) {
+            json_response(['success' => false, 'error' => 'Please enter a valid administrator email address.'], 400);
+        }
+        if (strlen($password) < 8) {
+            json_response(['success' => false, 'error' => 'Password must be at least 8 characters long.'], 400);
+        }
+
+        $passwordHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+        $ins = $pdo->prepare("INSERT INTO admins (username, email, name, password_hash, role, created_at, last_login_at) VALUES (?, ?, ?, ?, 'super_admin', NOW(), NOW())");
+        $ins->execute([$username, $email, $name ?: 'TC Administrator', $passwordHash]);
+        $newId = (int)$pdo->lastInsertId();
+
+        session_regenerate_id(true);
+        $_SESSION['tc_admin_logged_in'] = true;
+        $_SESSION['tc_admin_id']        = $newId;
+        $_SESSION['tc_admin_username']  = $username;
+        $_SESSION['tc_admin_name']      = $name ?: 'TC Administrator';
+        $_SESSION['tc_admin_email']     = $email;
+        $_SESSION['tc_admin_role']      = 'super_admin';
+
+        log_audit_event('ADMIN_INITIAL_SETUP', "Initial Super Admin created: $username");
+
+        json_response([
+            'success'       => true,
+            'authenticated' => true,
+            'needsSetup'    => false,
+            'message'       => 'Administrator account created and signed in.',
+            'user'          => [
+                'id'       => $newId,
+                'username' => $username,
+                'name'     => $_SESSION['tc_admin_name'],
+                'email'    => $email,
+                'role'     => 'super_admin'
+            ]
+        ]);
         break;
 
     case 'login':

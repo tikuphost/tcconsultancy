@@ -12,8 +12,9 @@ export const FeaturedProjects: React.FC<FeaturedProjectsProps> = ({ sectionConfi
   const { projects, setPage, setSelectedProjectId } = useApp();
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  const featuredList = projects.filter((p) => p.isFeatured);
-  const displayList = (featuredList.length >= 4 ? featuredList : projects).slice(0, 4);
+  const visibleProjects = projects.filter((p) => p.enabled !== false);
+  const featuredList = visibleProjects.filter((p) => p.isFeatured);
+  const displayList = (featuredList.length >= 4 ? featuredList : visibleProjects).slice(0, 4);
 
   const handleOpenProject = (projectId: string) => {
     setSelectedProjectId(projectId);
@@ -44,7 +45,7 @@ export const FeaturedProjects: React.FC<FeaturedProjectsProps> = ({ sectionConfi
             onClick={() => setPage('projects')}
             className="inline-flex items-center gap-2 bg-[#0B1F3A] hover:bg-[#16345C] text-white text-sm font-semibold px-5 py-3 rounded-lg transition-colors shrink-0 cursor-pointer"
           >
-            <span>Explore All Projects ({projects.length})</span>
+            <span>Explore All Projects ({visibleProjects.length})</span>
             <ArrowRight className="w-4 h-4 text-[#F5A623]" />
           </button>
         </div>

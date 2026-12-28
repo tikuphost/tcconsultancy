@@ -1,13 +1,89 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 
 /**
  * TC Consultancy FZC — Dev Server Shared Backend Middleware
- * Emulates the Hostinger MySQL & PHP content.php / enquiries.php / auth.php backend during development
- * Persists to public/data/cms_store.json so changes made in Admin are instantly saved and shared with all public visitors
+ * Mirrors the Hostinger MySQL & PHP API (auth.php, content.php, media.php, enquiries.php, contact.php)
+ * Enforces real server-side bcrypt authentication, single-request bootstrap, social links,
+ * enable/disable flags, and SQL-compatible binary media streaming (/api/media.php?id=<id>).
  */
 
 const STORE_PATH = path.resolve(process.cwd(), 'public', 'data', 'cms_store.json');
+const SESSION_COOKIE_NAME = 'tc_dev_session';
+const ALLOWED_IMAGE_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/svg+xml',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+]);
+
+// Server-side in-memory session registry (cleared on logout / server restart)
+const activeSessions = new Map();
+
+const OFFICIAL_LOGO = '/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png';
+
+const DEFAULT_SOCIAL_LINKS = [
+  {
+    id: 'social-linkedin',
+    platform: 'linkedin',
+    label: 'LinkedIn',
+    url: 'https://www.linkedin.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: true,
+  },
+  {
+    id: 'social-whatsapp',
+    platform: 'whatsapp',
+    label: 'WhatsApp (+91 8105233700)',
+    url: 'https://wa.me/918105233700?text=Hello%20TC%20Consultancy,%20I%20would%20like%20to%20inquire%20about%20your%20engineering%20consultancy%20services.',
+    enabled: true,
+    showInFooter: true,
+    showInContact: true,
+    showFloating: true,
+  },
+  {
+    id: 'social-twitter',
+    platform: 'twitter',
+    label: 'X (Twitter)',
+    url: 'https://x.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: false,
+  },
+  {
+    id: 'social-facebook',
+    platform: 'facebook',
+    label: 'Facebook',
+    url: 'https://www.facebook.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: false,
+  },
+  {
+    id: 'social-instagram',
+    platform: 'instagram',
+    label: 'Instagram',
+    url: 'https://www.instagram.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: false,
+  },
+  {
+    id: 'social-youtube',
+    platform: 'youtube',
+    label: 'YouTube',
+    url: 'https://www.youtube.com',
+    enabled: true,
+    showInFooter: true,
+    showInContact: false,
+  },
+];
 
 const INITIAL_STORE = {
   settings: {
@@ -20,23 +96,24 @@ const INITIAL_STORE = {
     whatsapp_phone: '+91 8105233700',
     contact_fax: '+971 6 557 3925',
     office_address: 'P. O. Box 7970, SAIF Zone, Sharjah, United Arab Emirates',
-    site_logo_url: '',
+    site_logo_url: OFFICIAL_LOGO,
     site_logo_dark_url: '',
-    site_logo_mobile_url: '',
+    site_logo_mobile_url: OFFICIAL_LOGO,
     site_favicon_url: '',
   },
   branding: {
     siteName: 'TC Consultancy FZC',
     siteTagline: 'Engineering & Project Management',
-    siteLogoUrl: '',
+    siteLogoUrl: OFFICIAL_LOGO,
     siteLogoDarkUrl: '',
-    siteLogoMobileUrl: '',
+    siteLogoMobileUrl: OFFICIAL_LOGO,
     siteFaviconUrl: '',
   },
+  social_links: DEFAULT_SOCIAL_LINKS,
   page_sections_home: [
     {
       id: 'hero',
-      label: 'Hero Master Section',
+      label: 'Hero Banner',
       enabled: true,
       title: 'ADDING VALUE THROUGH PROFESSIONAL ENGINEERING',
       subtitle: 'A comprehensive engineering consulting firm delivering design, project management, and commercial management services across the Middle East.',
@@ -47,15 +124,15 @@ const INITIAL_STORE = {
     },
     {
       id: 'expertise',
-      label: 'Core Services & Disciplines',
+      label: 'Comprehensive Engineering Capabilities',
       enabled: true,
       title: 'COMPREHENSIVE ENGINEERING CAPABILITIES',
-      subtitle: 'From pre-design feasibility and FIDIC tender bills to on-site project governance and final dispute mitigation.',
+      subtitle: 'From pre-design feasibility and FIDIC tender bills to on-site project governance, TPI services, and mechanical trading.',
       badgeText: 'DISCIPLINE COVERAGE'
     },
     {
       id: 'metrics',
-      label: 'Performance Metrics & Impact Band',
+      label: 'Performance Metrics',
       enabled: true,
       title: 'MEASURABLE TRACK RECORD IN GCC INFRASTRUCTURE',
       subtitle: 'Over 27 years of chartered commercial governance and structural engineering excellence.',
@@ -63,7 +140,7 @@ const INITIAL_STORE = {
     },
     {
       id: 'clients',
-      label: 'Institutional Clients & Partners',
+      label: 'Institutional Clients',
       enabled: true,
       title: 'TRUSTED BY MINISTRIES & LEADING OPERATORS',
       subtitle: 'Earning and establishing the trust of regional government authorities and blue-chip developers.',
@@ -71,7 +148,7 @@ const INITIAL_STORE = {
     },
     {
       id: 'map',
-      label: 'GCC Regional Presence Map',
+      label: 'Regional Footprint Across the Arabian Gulf',
       enabled: true,
       title: 'REGIONAL FOOTPRINT ACROSS THE ARABIAN GULF',
       subtitle: 'Strategic operations spanning UAE, Kuwait, Qatar, Bahrain, and the Kingdom of Saudi Arabia.',
@@ -79,7 +156,7 @@ const INITIAL_STORE = {
     },
     {
       id: 'portfolio',
-      label: 'Delivered Projects Showcase',
+      label: 'Delivered Projects',
       enabled: true,
       title: 'SIGNATURE ASSIGNMENTS & COMMERCIAL LANDMARKS',
       subtitle: 'Representative track record across high-rise residential, aerospace infrastructure, and marine developments.',
@@ -87,7 +164,7 @@ const INITIAL_STORE = {
     },
     {
       id: 'iso',
-      label: 'ISO & Accreditations Trust Strip',
+      label: 'ISO & Accreditations',
       enabled: true,
       title: 'ACCREDITED QUALITY MANAGEMENT SYSTEMS',
       subtitle: 'Strict adherence to ISO 9001:2015, RICS, and AACEI international standards.',
@@ -95,7 +172,7 @@ const INITIAL_STORE = {
     },
     {
       id: 'cta',
-      label: 'Direct Consultation CTA Banner',
+      label: 'Request RFQ Proposal Banner',
       enabled: true,
       title: 'COMMISSION AN INDEPENDENT COMMERCIAL AUDIT',
       subtitle: 'Connect directly with chartered quantity surveyors and principal structural consultants in our Sharjah HQ.',
@@ -105,7 +182,7 @@ const INITIAL_STORE = {
     },
     {
       id: 'faqs',
-      label: 'Homepage FAQ Accordion',
+      label: 'Frequently Asked Technical Questions',
       enabled: true,
       title: 'FREQUENTLY ASKED TECHNICAL QUESTIONS',
       subtitle: 'Everything you need to know about our engagement terms, FIDIC contracts, and rate matrices.',
@@ -113,7 +190,7 @@ const INITIAL_STORE = {
     },
     {
       id: 'contact',
-      label: 'Office Inquiries Strip',
+      label: 'Contact & Offices',
       enabled: true,
       title: 'SHARJAH AIRPORT INTERNATIONAL FREE ZONE HQ',
       subtitle: 'Sharjah: +971 6 557 3924 • India: +91 89714 82255 • WhatsApp: +91 8105233700 • Email: info@tcconsultancy.in',
@@ -139,7 +216,8 @@ const INITIAL_STORE = {
       role: 'Managing Director & Chartered Surveyor',
       credentials: 'BSc Civil Eng., MRICS, Chartered Project Professional',
       bio: 'Over 28 years directing multidisciplinary engineering teams across GCC megaprojects, specialized in FIDIC contract arbitration and commercial feasibility.',
-      image: ''
+      image: '',
+      enabled: true
     },
     {
       id: 'team-2',
@@ -147,7 +225,8 @@ const INITIAL_STORE = {
       role: 'Head of Commercial Management & QS',
       credentials: 'BSc (Hons) Quantity Surveying, MRICS, AACEI',
       bio: 'Chartered quantity surveyor with extensive track record in high-rise towers, marine structures, and independent final account reconciliation.',
-      image: ''
+      image: '',
+      enabled: true
     },
     {
       id: 'team-3',
@@ -155,7 +234,8 @@ const INITIAL_STORE = {
       role: 'Chief Architect & Design Lead',
       credentials: 'MArch, RIBA, Certified Sustainable Design Professional',
       bio: 'Lead architect specializing in pre-design spatial programming, statutory municipality approvals, and climate-responsive commercial designs.',
-      image: ''
+      image: '',
+      enabled: true
     },
     {
       id: 'team-4',
@@ -163,7 +243,8 @@ const INITIAL_STORE = {
       role: 'Principal Structural & Geotechnical Engineer',
       credentials: 'PhD Structural Mechanics, CEng, FICE',
       bio: 'Forensic structural engineering specialist advising on deep marine diaphragm walls, high-rise wind engineering, and seismic risk mitigation.',
-      image: ''
+      image: '',
+      enabled: true
     }
   ],
   services: [
@@ -173,6 +254,7 @@ const INITIAL_STORE = {
       title: 'Design Consultancy — Architectural & MEP Works',
       shortDesc: 'Comprehensive architectural, structural, and electro-mechanical engineering from initial brief to building permit and construction closeout.',
       iconName: 'Building2',
+      enabled: true,
       stages: [
         {
           title: 'Stage 1: Pre-Design & Feasibility',
@@ -197,6 +279,7 @@ const INITIAL_STORE = {
       title: 'Project Management — On-Site Governance & Oversight',
       shortDesc: 'Independent client representation ensuring contractors adhere strictly to program, quality specifications, and safety guidelines.',
       iconName: 'Compass',
+      enabled: true,
       stages: [
         {
           title: 'Stage 1: Mobilization & Project Baseline',
@@ -221,6 +304,7 @@ const INITIAL_STORE = {
       title: 'Commercial Management — Quantity Surveying & FIDIC',
       shortDesc: 'RICS-standard cost forecasting, detailed bills of quantities, contractor claim prevention, and final account reconciliation.',
       iconName: 'Calculator',
+      enabled: true,
       stages: [
         {
           title: 'Stage 1: Feasibility & Budget Benchmark',
@@ -238,21 +322,96 @@ const INITIAL_STORE = {
           points: ['Monthly interim valuations', 'Contractor variation assessments', 'Final account negotiation & closeout']
         }
       ]
+    },
+    {
+      id: 'structural-mep',
+      slug: 'structural-mep',
+      title: 'Structural & MEP',
+      shortDesc: 'Detailed structural drawings, power distribution, life-safety, HVAC, and statutory approval.',
+      iconName: 'Zap',
+      enabled: true,
+      stages: [
+        {
+          title: 'Stage 1: Structural Engineering & Seismic Analysis',
+          description: 'Comprehensive structural modeling, foundation engineering, and reinforcement detailing built to international and UAE municipal codes.',
+          points: ['3D finite-element structural analysis for wind, gravity, and seismic loading', 'Geotechnical coordination, piling layouts, and deep substructure design', 'Reinforced concrete and structural steel fabrication drawings & BBS review']
+        },
+        {
+          title: 'Stage 2: Mechanical, HVAC & Plumbing Systems',
+          description: 'Energy-efficient building services engineered for GCC climatic loads and lifecycle maintainability.',
+          points: ['Thermal cooling load calculations, chilled water plants, and district cooling integration', 'Domestic water supply, drainage, stormwater, and pumping station engineering', 'BIM-coordinated MEP routing eliminating structural and ceiling clashes']
+        },
+        {
+          title: 'Stage 3: Electrical Power, ELV & Statutory Approvals',
+          description: 'Reliable power distribution, life-safety instrumentation, and full utility authority endorsements.',
+          points: ['HV/LV load schedules, transformer & substation sizing, and backup power design', 'End-to-end NOC submissions with DEWA, SEWA, ADDC, Etisalat, and Civil Defence']
+        }
+      ]
+    },
+    {
+      id: 'tpi-services',
+      slug: 'tpi-services',
+      title: 'Sustainability & TPI Services',
+      shortDesc: 'Your reliable partner for Third Party Inspection services for Mechanical, Civil & MEP.',
+      iconName: 'ShieldCheck',
+      enabled: true,
+      stages: [
+        {
+          title: 'Stage 1: Mechanical Third Party Inspection (TPI)',
+          description: 'Independent vendor surveillance, factory acceptance testing, and statutory code compliance for critical mechanical assets.',
+          points: ['Factory Acceptance Testing (FAT) witnessing for pumps, chillers, vessels, and valves', 'Welding procedure qualification (WPS/PQR), NDT review, and hydrostatic test witnessing', 'Pre-shipment inspection, material traceability audits, and Inspection Release Notes (IRN)']
+        },
+        {
+          title: 'Stage 2: Civil & Structural Third Party Inspection',
+          description: 'Impartial on-site and laboratory verification ensuring structural integrity, workmanship quality, and material compliance.',
+          points: ['Independent audits of piling, foundations, rebar placement, and concrete batching plants', 'Witnessing of cube crushing, steel tensile testing, soil compaction, and waterproofing tests', 'Non-Conformance Report (NCR) tracking, root-cause validation, and closeout sign-off']
+        },
+        {
+          title: 'Stage 3: MEP Inspection, Testing & Commissioning Audits',
+          description: 'End-to-end independent verification of electrical, HVAC, plumbing, and fire-safety installations prior to handover.',
+          points: ['Witnessing of HV/LV switchgear, transformer, busbar, and standby generator testing', 'HVAC Testing, Adjusting & Balancing (TAB), duct leakage, and chilled-water flushing checks', 'Comprehensive Third Party Inspection certificates and sustainability/energy audit dossiers']
+        }
+      ]
+    },
+    {
+      id: 'mechanical-trading',
+      slug: 'mechanical-equipments-spares',
+      title: 'Trading of Mechanical Equipments & Spares',
+      shortDesc: 'Trusted sourcing and supply of certified industrial mechanical equipment, rotating machinery, valves, HVAC assemblies, and genuine OEM spare parts across the GCC.',
+      iconName: 'Wrench',
+      enabled: true,
+      stages: [
+        {
+          title: 'Stage 1: Technical Sourcing & OEM Specification Alignment',
+          description: 'Engineering-led procurement matching plant datasheets with certified global manufacturers and approved vendor lists.',
+          points: ['Technical datasheet validation and material-grade verification by mechanical engineers', 'Direct sourcing from approved European, US, Japanese, and regional OEM manufacturers', 'Transparent technical-commercial proposals with guaranteed lead-time schedules']
+        },
+        {
+          title: 'Stage 2: Industrial Mechanical Equipments & Critical Spares Supply',
+          description: 'Comprehensive supply portfolio supporting oil & gas, utilities, district cooling, marine, and commercial infrastructure.',
+          points: ['Centrifugal & positive-displacement pumps, industrial compressors, and blowers', 'Process valves (gate, globe, ball, butterfly, PRV), pneumatic & electric actuators', 'Genuine OEM spare parts: mechanical seals, bearings, impellers, gaskets, belts, and filters']
+        },
+        {
+          title: 'Stage 3: Quality Documentation, Logistics & After-Sales Support',
+          description: 'End-to-end delivery control with full material traceability, inspection certification, and reliable spare-parts continuity.',
+          points: ['Complete documentation dossiers: Mill Test Certificates (EN 10204 3.1), COO, and test reports', 'Pre-shipment quality checks, export-grade packaging, and UAE/GCC customs clearance', 'Manufacturer warranty coordination and recurring preventive-maintenance spares stocking']
+        }
+      ]
     }
   ],
   clients: [
-    { id: 'c-1', name: "HH The Ruler's Office, Sharjah", sector: 'Government & Authorities', logoPlaceholder: 'SHJ-GOV', projectsCount: 6, country: 'UAE' },
-    { id: 'c-2', name: 'Dubai Electricity Water Authority (DEWA)', sector: 'Government & Authorities', logoPlaceholder: 'DEWA', projectsCount: 4, country: 'UAE' },
-    { id: 'c-3', name: 'Department of Transport, Abu Dhabi', sector: 'Government & Authorities', logoPlaceholder: 'DoT', projectsCount: 3, country: 'UAE' },
-    { id: 'c-4', name: 'Ministry of Labour, UAE', sector: 'Government & Authorities', logoPlaceholder: 'MoL', projectsCount: 2, country: 'UAE' },
-    { id: 'c-5', name: 'Ministry of Foreign Affairs (MOFA)', sector: 'Government & Authorities', logoPlaceholder: 'MOFA', projectsCount: 2, country: 'UAE' },
-    { id: 'c-6', name: 'Hamriya Free Zone Authority (HFZA)', sector: 'Government & Authorities', logoPlaceholder: 'HFZA', projectsCount: 3, country: 'UAE' },
-    { id: 'c-7', name: 'Kuwait University', sector: 'Education', logoPlaceholder: 'KUWAIT-U', projectsCount: 2, country: 'Kuwait' },
-    { id: 'c-9', name: 'Katara Hospitality', sector: 'Hospitality', logoPlaceholder: 'KATARA', projectsCount: 3, country: 'Qatar' },
-    { id: 'c-11', name: 'GASCO (Abu Dhabi Gas Industries)', sector: 'Industrial & Energy', logoPlaceholder: 'GASCO', projectsCount: 4, country: 'UAE' },
-    { id: 'c-15', name: 'Sheffield Real Estate', sector: 'Real Estate & Development', logoPlaceholder: 'SHEFFIELD', projectsCount: 1, country: 'UAE' },
-    { id: 'c-16', name: 'Dubai Sports City', sector: 'Real Estate & Development', logoPlaceholder: 'DSC', projectsCount: 2, country: 'UAE' },
-    { id: 'c-17', name: 'Miven Depa Contracting LLC', sector: 'Real Estate & Development', logoPlaceholder: 'DEPA', projectsCount: 5, country: 'UAE' }
+    { id: 'c-1', name: "HH The Ruler's Office, Sharjah", sector: 'Government & Authorities', logoPlaceholder: 'SHJ-GOV', logoUrl: '/images/clients/sharjah-gov.svg', projectsCount: 6, country: 'UAE', enabled: true },
+    { id: 'c-2', name: 'Dubai Electricity Water Authority (DEWA)', sector: 'Government & Authorities', logoPlaceholder: 'DEWA', logoUrl: '/images/clients/dewa.png', projectsCount: 4, country: 'UAE', enabled: true },
+    { id: 'c-3', name: 'Department of Transport, Abu Dhabi', sector: 'Government & Authorities', logoPlaceholder: 'DoT', logoUrl: '/images/clients/dmt.svg', projectsCount: 3, country: 'UAE', enabled: true },
+    { id: 'c-4', name: 'Ministry of Labour, UAE', sector: 'Government & Authorities', logoPlaceholder: 'MoL', logoUrl: '/images/clients/mohre.svg', projectsCount: 2, country: 'UAE', enabled: true },
+    { id: 'c-5', name: 'Ministry of Foreign Affairs (MOFA)', sector: 'Government & Authorities', logoPlaceholder: 'MOFA', logoUrl: '/images/clients/mofa.png', projectsCount: 2, country: 'UAE', enabled: true },
+    { id: 'c-6', name: 'Hamriya Free Zone Authority (HFZA)', sector: 'Government & Authorities', logoPlaceholder: 'HFZA', logoUrl: '/images/clients/hfza.svg', projectsCount: 3, country: 'UAE', enabled: true },
+    { id: 'c-7', name: 'Kuwait University', sector: 'Education', logoPlaceholder: 'KUWAIT-U', logoUrl: '/images/clients/kuwait-university.png', projectsCount: 2, country: 'Kuwait', enabled: true },
+    { id: 'c-9', name: 'Katara Hospitality', sector: 'Hospitality', logoPlaceholder: 'KATARA', logoUrl: '/images/clients/katara-hospitality.png', projectsCount: 3, country: 'Qatar', enabled: true },
+    { id: 'c-11', name: 'GASCO (Abu Dhabi Gas Industries)', sector: 'Industrial & Energy', logoPlaceholder: 'GASCO', logoUrl: '/images/clients/gasco-adnoc.svg', projectsCount: 4, country: 'UAE', enabled: true },
+    { id: 'c-15', name: 'Sheffield Real Estate', sector: 'Real Estate & Development', logoPlaceholder: 'SHEFFIELD', logoUrl: '/images/clients/sheffield-real-estate.svg', projectsCount: 1, country: 'UAE', enabled: true },
+    { id: 'c-16', name: 'Dubai Sports City', sector: 'Real Estate & Development', logoPlaceholder: 'DSC', logoUrl: '/images/clients/dubai-sports-city.svg', projectsCount: 2, country: 'UAE', enabled: true },
+    { id: 'c-17', name: 'Miven Depa Contracting LLC', sector: 'Real Estate & Development', logoPlaceholder: 'DEPA', logoUrl: '/images/clients/depa-group.png', projectsCount: 5, country: 'UAE', enabled: true }
   ],
   careers: [
     {
@@ -263,6 +422,7 @@ const INITIAL_STORE = {
       type: 'Full-time',
       experience: '8+ Years',
       status: 'open',
+      enabled: true,
       description: 'Chartered surveyor to oversee FIDIC pre-contract BOQ preparation, variation pricing, and monthly contractor valuation certificates.'
     },
     {
@@ -273,6 +433,7 @@ const INITIAL_STORE = {
       type: 'Full-time',
       experience: '10+ Years',
       status: 'open',
+      enabled: true,
       description: 'Senior structural engineer experienced in high-rise concrete structures, post-tensioned slabs, and deep foundation systems in the GCC.'
     },
     {
@@ -283,6 +444,7 @@ const INITIAL_STORE = {
       type: 'Full-time',
       experience: '7+ Years',
       status: 'open',
+      enabled: true,
       description: 'Lead engineer for HVAC, life-safety, power distribution, and utility authority approvals (SEWA, DEWA, ADDC).'
     }
   ],
@@ -293,6 +455,7 @@ const INITIAL_STORE = {
       categoryLabel: 'Contracts & FIDIC',
       question: 'Which standard forms of building contracts does TC Consultancy administer?',
       answer: 'TC Consultancy specializes in the administration of the complete FIDIC Suite of Contracts as well as local government standard conditions across the UAE, Saudi Arabia, and Qatar. Our chartered MRICS surveyors routinely act as The Engineer or Employer Representative.',
+      enabled: true,
       points: [
         'FIDIC Red Book (Conditions of Contract for Construction)',
         'FIDIC Yellow Book (Plant & Design-Build Contracts)',
@@ -306,6 +469,7 @@ const INITIAL_STORE = {
       categoryLabel: 'Cost & Estimating',
       question: 'How are professional fee proposals structured for engineering & QS services?',
       answer: 'Fee arrangements are transparent and determined through our standardized engineering rate matrix. Proposals depend on built-up area (sq. ft.), complexity, and engagement duration.',
+      enabled: true,
       points: [
         'Percentage of Estimated Construction Cost (standard for multi-year capital developments)',
         'Lump-Sum Fixed Deliverables (ideal for Concept BoQ, Tender Documentation, and Feasibility)',
@@ -318,14 +482,16 @@ const INITIAL_STORE = {
       category: 'compliance',
       categoryLabel: 'Authority Approvals',
       question: 'Is TC Consultancy accredited with UAE government authorities and Civil Defence?',
-      answer: 'Yes. TC Consultancy FZC maintains operational licenses and approvals from the Sharjah Airport International Free Zone (SAIF Zone), Sharjah Municipality, Dubai Development Authority (DDA), and UAE Civil Defence departments. All operating procedures are accredited under ISO 9001:2015 Quality Management standards.'
+      answer: 'Yes. TC Consultancy FZC maintains operational licenses and approvals from the Sharjah Airport International Free Zone (SAIF Zone), Sharjah Municipality, Dubai Development Authority (DDA), and UAE Civil Defence departments. All operating procedures are accredited under ISO 9001:2015 Quality Management standards.',
+      enabled: true
     },
     {
       id: 'faq-4',
       category: 'supervision',
       categoryLabel: 'Site Supervision',
       question: 'What site governance and QA/QC protocols are implemented during construction?',
-      answer: 'Our resident engineers maintain structured site daily logs, verify material inspection requests (MIR) prior to casting, enforce ISO 9001 quality audits, and witness laboratory testing for concrete cubes, compaction, and weld non-destructive testing (NDT).'
+      answer: 'Our resident engineers maintain structured site daily logs, verify material inspection requests (MIR) prior to casting, enforce ISO 9001 quality audits, and witness laboratory testing for concrete cubes, compaction, and weld non-destructive testing (NDT).',
+      enabled: true
     }
   ],
   projects: [
@@ -339,9 +505,10 @@ const INITIAL_STORE = {
       location: 'Dubai, UAE',
       category: 'Real Estate & Development',
       status: 'completed',
-      image: '/images/project-marina-tower.jpg',
+      image: '/images/projects/101-marina-dubai.jpg',
       isFeatured: true,
       featured: true,
+      enabled: true,
       coordinates: { x: 74, y: 38, label: 'Dubai Marina' },
       year: '2021',
       description: 'Towering supertall skyscraper requiring comprehensive bill of quantities, structural cost modeling, and contractor valuation verification.'
@@ -356,236 +523,22 @@ const INITIAL_STORE = {
       location: 'Al Khan, Sharjah',
       category: 'Government',
       status: 'completed',
-      image: '/images/project-cultural-museum.jpg',
+      image: '/images/projects/sharjah-maritime-museum.jpg',
       isFeatured: true,
       featured: true,
+      enabled: true,
       coordinates: { x: 79, y: 34, label: 'Sharjah Waterfront' },
       year: '2019',
       description: 'Prestige maritime cultural landmark constructed with climate-controlled exhibition halls, heavy marine waterproofing, and detailed heritage finishing works.'
-    },
-    {
-      id: 'proj-3',
-      name: 'Sabah Al-Salem University City, Kuwait University',
-      service: 'Cost Advice',
-      client: 'Kuwait University',
-      consultant: 'Cambridge Seven Associates & Gulf Consultant',
-      value: 'AED 950,000,000',
-      location: 'Shadadiyah, Kuwait',
-      category: 'Education',
-      status: 'completed',
-      image: '/images/project-university-campus.jpg',
-      isFeatured: true,
-      featured: true,
-      coordinates: { x: 26, y: 22, label: 'Kuwait City' },
-      year: '2022',
-      description: 'Mega educational campus complex spanning university faculties, auditoriums, and administrative headquarters.'
-    },
-    {
-      id: 'proj-4',
-      name: 'DEWA Utility & Substation Expansion, Ruwaiyah',
-      service: 'Cost Advice & MEP Review',
-      client: 'Dubai Electricity Water Authority (DEWA)',
-      consultant: 'ARENC',
-      value: 'AED 128,000,000',
-      location: 'Al Ruwaiyah, Dubai',
-      category: 'Industrial',
-      status: 'completed',
-      image: '/images/hero-clean-energy.jpg',
-      isFeatured: true,
-      featured: true,
-      coordinates: { x: 78, y: 37, label: 'Al Ruwaiyah' },
-      year: '2022',
-      description: 'Strategic power grid utility facility and clean energy substation infrastructure with rigorous FIDIC cost control.'
-    },
-    {
-      id: 'proj-5',
-      name: 'Dubai Sports City R-10 Towers',
-      service: 'Cost Advice',
-      client: 'Dubai Sports City',
-      consultant: 'Arif & Bintoak Consultant Architects & Engineers',
-      value: 'AED 500,000,000',
-      location: 'Dubai, UAE',
-      category: 'Commercial',
-      status: 'completed',
-      image: '/images/hero-dubai-skyline.jpg',
-      isFeatured: false,
-      featured: false,
-      coordinates: { x: 76, y: 40, label: 'Sports City' },
-      year: '2020',
-      description: 'Twin high-rise residential and sports commercial development with value engineering on MEP packages.'
-    },
-    {
-      id: 'proj-6',
-      name: 'Ferrari World, Yas Island, Abu Dhabi',
-      service: 'Cost Consultancy',
-      client: 'Miven Depa Contracting LLC',
-      consultant: 'JRA Rosser, Aldar',
-      value: 'AED 50,000,000',
-      location: 'Abu Dhabi, UAE',
-      category: 'Hospitality',
-      status: 'completed',
-      image: '/images/project-cultural-museum.jpg',
-      isFeatured: false,
-      featured: false,
-      coordinates: { x: 62, y: 48, label: 'Yas Island' },
-      year: '2020',
-      description: 'Signature theme park attraction fit-out, MEP integration, and rigorous procurement cost reconciliation.'
-    },
-    {
-      id: 'proj-7',
-      name: 'Doha Marriott Gulf Hotel & Katara Precinct',
-      service: 'Structural Consultancy',
-      client: 'Katara Hospitality',
-      consultant: 'TC Consultancy WLL',
-      value: 'AED 85,000,000',
-      location: 'Doha, Qatar',
-      category: 'Hospitality',
-      status: 'completed',
-      image: '/images/project-cultural-museum.jpg',
-      isFeatured: false,
-      featured: false,
-      coordinates: { x: 48, y: 44, label: 'Doha Corniche' },
-      year: '2021',
-      description: 'Landmark hospitality structural rehabilitation, coastal concrete protection, and commercial cost management.'
-    },
-    {
-      id: 'proj-8',
-      name: 'University of Sharjah — Teaching Hospital',
-      service: 'Cost Consultancy',
-      client: "HH The Ruler's Office, Sharjah",
-      consultant: 'AECOM (Cansult Maunsell Limited)',
-      value: 'AED 460,000,000',
-      location: 'University City, Sharjah',
-      category: 'Education',
-      status: 'completed',
-      image: '/images/project-university-campus.jpg',
-      isFeatured: false,
-      featured: false,
-      coordinates: { x: 81, y: 36, label: 'University City' },
-      year: '2020',
-      description: 'Tertiary academic medical center with specialized clinical MEP systems, cleanrooms, and lifecycle cost auditing.'
-    },
-    {
-      id: 'proj-9',
-      name: 'Yahsat Satellite Ground Station, Abu Dhabi',
-      service: 'Cost Management',
-      client: 'Yahsat Satellite Communications',
-      consultant: 'Alturath Engineering Consultants',
-      value: 'AED 400,000,000',
-      location: 'Al Falah, Abu Dhabi',
-      category: 'Industrial',
-      status: 'completed',
-      image: '/images/hero-clean-energy.jpg',
-      isFeatured: false,
-      featured: false,
-      coordinates: { x: 63, y: 49, label: 'Al Falah' },
-      year: '2021',
-      description: 'Mission-critical satellite teleport facility requiring redundant power substations and high-security civil infrastructure.'
-    },
-    {
-      id: 'proj-10',
-      name: 'Arcapita Bahrain Bay Headquarters',
-      service: 'Cost Consultancy',
-      client: 'Miven Depa Contracting LLC',
-      consultant: 'Somerville & Partners',
-      value: 'AED 150,000,000',
-      location: 'Manama, Bahrain',
-      category: 'Commercial',
-      status: 'completed',
-      image: '/images/project-marina-tower.jpg',
-      isFeatured: false,
-      featured: false,
-      coordinates: { x: 38, y: 35, label: 'Bahrain Bay' },
-      year: '2019',
-      description: 'Waterfront financial headquarters with custom architectural curtain-wall packages and interior fit-out cost control.'
-    },
-    {
-      id: 'proj-11',
-      name: 'UAE Embassy Complex, Doha',
-      service: 'Cost Advice',
-      client: 'Ministry of Foreign Affairs (MOFA)',
-      consultant: 'X-Architects',
-      value: 'AED 62,000,000',
-      location: 'Diplomatic Area, Doha, Qatar',
-      category: 'Government',
-      status: 'completed',
-      image: '/images/project-university-campus.jpg',
-      isFeatured: false,
-      featured: false,
-      coordinates: { x: 50, y: 44, label: 'Diplomatic Quarter' },
-      year: '2022',
-      description: 'Diplomatic mission headquarters built to high security and architectural travertine stone specifications.'
-    },
-    {
-      id: 'proj-12',
-      name: 'GASCO Training & Operations Hub, Bab Habshan',
-      service: 'Cost Advice',
-      client: 'GASCO (Abu Dhabi Gas Industries)',
-      consultant: 'EHAF Consulting Engineers',
-      value: 'AED 50,000,000',
-      location: 'Habshan, Abu Dhabi',
-      category: 'Industrial',
-      status: 'completed',
-      image: '/images/hero-clean-energy.jpg',
-      isFeatured: false,
-      featured: false,
-      coordinates: { x: 55, y: 58, label: 'Bab Habshan' },
-      year: '2021',
-      description: 'Industrial energy training center and operations facility engineered to strict ADNOC/GASCO HSE standards.'
     }
   ],
-  blog_posts: [
-    {
-      id: 'post-1',
-      title: 'How Value Engineering Saves Clients Millions Without Compromising Quality',
-      slug: 'value-engineering-saves-millions-gcc',
-      excerpt: 'Strategic commercial management goes beyond cutting costs; it re-engineers specifications to deliver equal performance at optimized capital expenditures.',
-      body: 'Value engineering is frequently misunderstood in the GCC construction industry as a blunt instrument to trim budgets when initial contractor bids exceed developer feasibility. At TC Consultancy, we practice value engineering as a proactive, multi-disciplinary methodology deployed during the earliest schematic design stages.\n\nAcross landmark assignments in Dubai and Abu Dhabi, early line-by-line review of facade modules, MEP peak diversity factors, and lifecycle material durability consistently delivers 8-14% capital expenditure savings with zero architectural compromise.',
-      coverImage: '/images/hero-dubai-skyline.jpg',
-      category: 'COMMERCIAL MANAGEMENT',
-      tags: ['Value Engineering', 'Cost Control', 'FIDIC', 'GCC Construction'],
-      authorName: 'Eng. Tariq Al-Mansoor',
-      authorRole: 'Managing Director & Chartered Surveyor',
-      authorAvatar: '',
-      status: 'published',
-      readTime: 6,
-      publishedAt: '2026-02-18'
-    },
-    {
-      id: 'post-2',
-      title: 'The Role of the Chartered Quantity Surveyor in GCC Megaprojects',
-      slug: 'role-quantity-surveyor-gcc-construction',
-      excerpt: 'Why independent RICS-aligned cost advice and unambiguous POMI/CESMM bills of quantities form the bedrock of project predictability.',
-      body: 'The modern construction landscape across the UAE, Saudi Arabia, Kuwait, and Qatar demands rigorous financial governance. An independent chartered quantity surveyor safeguards employer capital through clear tender baselines, impartial monthly interim payment certifications, and structured variation pricing under FIDIC contracts.',
-      coverImage: '/images/project-marina-tower.jpg',
-      category: 'COST CONSULTANCY',
-      tags: ['Quantity Surveying', 'RICS', 'Tenders', 'Contract Administration'],
-      authorName: 'Simon K. Davies, MRICS',
-      authorRole: 'Head of Commercial Management',
-      authorAvatar: '',
-      status: 'published',
-      readTime: 5,
-      publishedAt: '2026-01-24'
-    },
-    {
-      id: 'post-3',
-      title: 'Engineering Clean Energy & Utility Infrastructure Across the Arabian Gulf',
-      slug: 'engineering-clean-energy-utility-infrastructure-gcc',
-      excerpt: 'Balancing desert thermal resilience, substation reliability, and long-term OPEX modeling in regional power and industrial developments.',
-      body: 'Utility-scale solar arrays, high-voltage substations, and industrial hubs across the Gulf face extreme ambient temperatures and fine dust ingress. Integrating lifecycle MEP engineering and independent procurement audits during pre-contract stages ensures reliable grid delivery on schedule and within budget.',
-      coverImage: '/images/hero-clean-energy.jpg',
-      category: 'PROJECT MANAGEMENT',
-      tags: ['Clean Energy', 'Utility Infrastructure', 'MEP', 'ISO 9001'],
-      authorName: 'Dr. Farooq Hassan',
-      authorRole: 'Principal Structural & Infrastructure Engineer',
-      authorAvatar: '',
-      status: 'published',
-      readTime: 5,
-      publishedAt: '2025-12-12'
-    }
-  ],
+  blog_posts: [],
   quotations: [],
   contact_submissions: [],
+  media: [],
+  chat_tags: [],
+  chat_sessions: [],
+  seo: { global: {}, pages: {} },
   audit_logs: [
     {
       id: 1,
@@ -605,13 +558,19 @@ function readStore() {
     }
     if (!fs.existsSync(STORE_PATH)) {
       fs.writeFileSync(STORE_PATH, JSON.stringify(INITIAL_STORE, null, 2), 'utf-8');
-      return INITIAL_STORE;
+      return JSON.parse(JSON.stringify(INITIAL_STORE));
     }
     const raw = fs.readFileSync(STORE_PATH, 'utf-8');
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed.social_links)) parsed.social_links = DEFAULT_SOCIAL_LINKS;
+    if (!Array.isArray(parsed.media)) parsed.media = [];
+    if (!Array.isArray(parsed.audit_logs)) parsed.audit_logs = [];
+    if (!Array.isArray(parsed.contact_submissions)) parsed.contact_submissions = [];
+    if (!Array.isArray(parsed.quotations)) parsed.quotations = [];
+    return parsed;
   } catch (err) {
     console.error('Error reading store:', err);
-    return INITIAL_STORE;
+    return JSON.parse(JSON.stringify(INITIAL_STORE));
   }
 }
 
@@ -629,6 +588,118 @@ function writeStore(data) {
   }
 }
 
+function parseCookies(cookieHeader) {
+  const cookies = {};
+  if (!cookieHeader) return cookies;
+  cookieHeader.split(';').forEach((part) => {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = decodeURIComponent(part.slice(idx + 1).trim());
+      cookies[k] = v;
+    }
+  });
+  return cookies;
+}
+
+function extractSessionToken(req) {
+  const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token) return token;
+  }
+  const cookies = parseCookies(req.headers?.cookie || '');
+  return cookies[SESSION_COOKIE_NAME] || null;
+}
+
+function getAuthenticatedUser(req) {
+  const token = extractSessionToken(req);
+  if (!token) return null;
+  const session = activeSessions.get(token);
+  if (!session) return null;
+  // Expire sessions after 24 hours
+  if (Date.now() - session.createdAt > 24 * 60 * 60 * 1000) {
+    activeSessions.delete(token);
+    return null;
+  }
+  return session.user;
+}
+
+function issueSession(res, user) {
+  const token = crypto.randomBytes(32).toString('hex');
+  activeSessions.set(token, { user, createdAt: Date.now() });
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`
+  );
+  return token;
+}
+
+function clearSession(req, res) {
+  const token = extractSessionToken(req);
+  if (token) activeSessions.delete(token);
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
+  );
+}
+
+function hasEnvAdmin() {
+  return Boolean(
+    process.env.ADMIN_USERNAME &&
+    process.env.ADMIN_USERNAME.trim() &&
+    process.env.ADMIN_PASSWORD &&
+    process.env.ADMIN_PASSWORD.length >= 8
+  );
+}
+
+function safeEqualString(a, b) {
+  const bufA = Buffer.from(String(a));
+  const bufB = Buffer.from(String(b));
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function getAdminAccounts(store) {
+  const list = [];
+  if (Array.isArray(store.admin_credentials)) {
+    list.push(...store.admin_credentials);
+  } else if (store.admin_credentials && store.admin_credentials.username) {
+    list.push(store.admin_credentials);
+  }
+  return list;
+}
+
+function needsAdminSetup(store) {
+  if (hasEnvAdmin()) return false;
+  return getAdminAccounts(store).length === 0;
+}
+
+function appendAuditLog(store, action, details, username) {
+  if (!Array.isArray(store.audit_logs)) store.audit_logs = [];
+  store.audit_logs.unshift({
+    id: Date.now(),
+    action,
+    details,
+    username: username || 'system',
+    created_at: new Date().toISOString()
+  });
+  if (store.audit_logs.length > 200) {
+    store.audit_logs = store.audit_logs.slice(0, 200);
+  }
+}
+
+function sanitizePublicSettings(settings, isAuthed) {
+  const sensitive = new Set(['admin_slug', 'smtp_pass', 'smtp_user', 'smtp_host', 'smtp_port', 'smtp_encryption']);
+  const out = {};
+  Object.entries(settings || {}).forEach(([k, v]) => {
+    if (isAuthed || !sensitive.has(k)) {
+      out[k] = v;
+    }
+  });
+  return out;
+}
+
 export function devCmsMiddleware(req, res, next) {
   const url = req.url || '';
   if (!url.startsWith('/api/')) {
@@ -639,7 +710,6 @@ export function devCmsMiddleware(req, res, next) {
   const params = new URLSearchParams(queryString || '');
   const method = req.method || 'GET';
 
-  // Helper to send JSON
   const sendJson = (statusCode, data) => {
     res.statusCode = statusCode;
     res.setHeader('Content-Type', 'application/json');
@@ -647,7 +717,6 @@ export function devCmsMiddleware(req, res, next) {
     res.end(JSON.stringify(data));
   };
 
-  // Read request body for POST / PUT / DELETE
   const getBody = () => {
     return new Promise((resolve) => {
       let body = '';
@@ -662,72 +731,227 @@ export function devCmsMiddleware(req, res, next) {
     });
   };
 
+  const currentUser = getAuthenticatedUser(req);
+  const requireAdmin = () => {
+    if (!currentUser) {
+      sendJson(401, { success: false, error: 'Unauthorized: Administrator sign-in required.' });
+      return false;
+    }
+    return true;
+  };
+
   const store = readStore();
 
   // --------------------------------------------------------------------------
   // 1. /api/auth.php
   // --------------------------------------------------------------------------
   if (pathname === '/api/auth.php') {
-    const action = params.get('action') || '';
+    const action = params.get('action') || 'check';
+
     if (action === 'verify_slug') {
       return getBody().then((body) => {
-        const slug = (body.slug || params.get('slug') || '').toLowerCase().trim();
-        const currentSlug = (store.settings?.admin_slug || 'tcdashboard').toLowerCase().trim();
-        const isValid = slug === currentSlug || slug === 'tcdashboard' || slug.includes('dashboard');
-        return sendJson(200, {
-          success: true,
+        const slug = (body.slug || params.get('slug') || '').toLowerCase().trim().replace(/^\/+|\/+$/g, '');
+        const currentSlug = (store.settings?.admin_slug || 'tcdashboard').toLowerCase().trim().replace(/^\/+|\/+$/g, '');
+        const isValid = Boolean(slug) && safeEqualString(slug, currentSlug);
+        return sendJson(isValid ? 200 : 404, {
+          success: isValid,
           valid: isValid,
-          slug: currentSlug,
-          message: 'Verified'
+          message: isValid ? 'Verified' : 'Not Found'
         });
       });
     }
 
     if (action === 'get_slug' || action === 'get_admin_slug') {
-      return sendJson(200, {
-        success: true,
-        slug: store.settings?.admin_slug || 'tcdashboard',
-        admin_slug: store.settings?.admin_slug || 'tcdashboard'
-      });
+      if (!requireAdmin()) return;
+      const slug = store.settings?.admin_slug || 'tcdashboard';
+      return sendJson(200, { success: true, slug, admin_slug: slug });
     }
 
     if (action === 'check' || action === 'check_session') {
-      return sendJson(200, {
-        success: true,
-        authenticated: true,
-        user: { id: 1, username: 'tc_director', role: 'super_admin', name: 'Eng. Tariq Al-Mansoor', email: 'info@tcconsultancy.in' }
-      });
-    }
-
-    if (action === 'login') {
-      return getBody().then((body) => {
-        const { username } = body;
+      if (currentUser) {
         return sendJson(200, {
           success: true,
           authenticated: true,
-          user: { id: 1, username: username || 'tc_director', role: 'super_admin', name: 'Eng. Tariq Al-Mansoor', email: 'info@tcconsultancy.in' },
-          message: 'Session authenticated'
+          needsSetup: false,
+          user: currentUser
+        });
+      }
+      return sendJson(200, {
+        success: true,
+        authenticated: false,
+        needsSetup: needsAdminSetup(store)
+      });
+    }
+
+    if (action === 'setup') {
+      if (method !== 'POST') {
+        return sendJson(405, { success: false, error: 'Method not allowed' });
+      }
+      if (!needsAdminSetup(store)) {
+        return sendJson(403, { success: false, error: 'An administrator account already exists. Please sign in.' });
+      }
+      return getBody().then((body) => {
+        const username = String(body.username || '').trim();
+        const email = String(body.email || '').trim();
+        const name = String(body.name || 'Managing Director').trim();
+        const password = String(body.password || '');
+
+        if (!/^[a-zA-Z0-9_.-]{3,64}$/.test(username)) {
+          return sendJson(400, { success: false, error: 'Username must be 3-64 characters (letters, numbers, _, ., -).' });
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          return sendJson(400, { success: false, error: 'Please enter a valid administrator email address.' });
+        }
+        if (password.length < 8) {
+          return sendJson(400, { success: false, error: 'Password must be at least 8 characters long.' });
+        }
+
+        const passwordHash = bcrypt.hashSync(password, 10);
+        const adminAccount = {
+          id: 1,
+          username,
+          email,
+          name: name || 'TC Administrator',
+          role: 'super_admin',
+          password_hash: passwordHash,
+          created_at: new Date().toISOString(),
+          last_login_at: new Date().toISOString(),
+        };
+        store.admin_credentials = [adminAccount];
+        appendAuditLog(store, 'ADMIN_INITIAL_SETUP', `Initial Super Admin created: ${username}`, username);
+        writeStore(store);
+
+        const publicUser = {
+          id: adminAccount.id,
+          username: adminAccount.username,
+          name: adminAccount.name,
+          email: adminAccount.email,
+          role: adminAccount.role,
+        };
+        const token = issueSession(res, publicUser);
+        return sendJson(200, {
+          success: true,
+          authenticated: true,
+          needsSetup: false,
+          token,
+          user: publicUser,
+          message: 'Administrator account created and signed in.'
         });
       });
     }
 
-    if (action === 'update_slug' || action === 'update_admin_slug') {
+    if (action === 'login') {
+      if (method !== 'POST') {
+        return sendJson(405, { success: false, error: 'Method not allowed' });
+      }
       return getBody().then((body) => {
-        const newSlug = (body.slug || body.new_slug || '').toLowerCase().trim();
-        if (!newSlug || !/^[a-z0-9_-]{3,50}$/.test(newSlug)) {
-          return sendJson(400, { success: false, error: 'Invalid slug characters' });
+        const username = String(body.username || '').trim();
+        const password = String(body.password || '');
+        if (!username || !password) {
+          return sendJson(400, { success: false, error: 'Username and password are required.' });
         }
-        store.settings.admin_slug = newSlug;
+
+        // 1. Check environment variable credentials if configured
+        if (hasEnvAdmin()) {
+          const envUser = process.env.ADMIN_USERNAME.trim();
+          const envPass = process.env.ADMIN_PASSWORD;
+          if (safeEqualString(username.toLowerCase(), envUser.toLowerCase()) && safeEqualString(password, envPass)) {
+            const publicUser = {
+              id: 1,
+              username: envUser,
+              name: 'TC Administrator',
+              email: store.settings?.contact_email || 'info@tcconsultancy.in',
+              role: 'super_admin',
+            };
+            const token = issueSession(res, publicUser);
+            appendAuditLog(store, 'ADMIN_LOGIN_SUCCESS', `User ${envUser} logged in`, envUser);
+            writeStore(store);
+            return sendJson(200, {
+              success: true,
+              authenticated: true,
+              token,
+              user: publicUser,
+              message: 'Authentication successful'
+            });
+          }
+        }
+
+        // 2. Check bcrypt-hashed credentials in store
+        const accounts = getAdminAccounts(store);
+        const match = accounts.find(
+          (a) =>
+            String(a.username || '').toLowerCase() === username.toLowerCase() ||
+            String(a.email || '').toLowerCase() === username.toLowerCase()
+        );
+        if (!match || !match.password_hash || !bcrypt.compareSync(password, match.password_hash)) {
+          appendAuditLog(store, 'FAILED_LOGIN_ATTEMPT', `Failed login for ${username}`, 'anonymous');
+          writeStore(store);
+          return sendJson(401, { success: false, error: 'Invalid credentials provided.' });
+        }
+
+        match.last_login_at = new Date().toISOString();
+        appendAuditLog(store, 'ADMIN_LOGIN_SUCCESS', `User ${match.username} logged in`, match.username);
         writeStore(store);
-        return sendJson(200, { success: true, slug: newSlug, admin_slug: newSlug, message: 'Slug updated' });
+
+        const publicUser = {
+          id: match.id || 1,
+          username: match.username,
+          name: match.name || 'TC Administrator',
+          email: match.email || 'info@tcconsultancy.in',
+          role: match.role || 'super_admin',
+        };
+        const token = issueSession(res, publicUser);
+        return sendJson(200, {
+          success: true,
+          authenticated: true,
+          token,
+          user: publicUser,
+          message: 'Authentication successful'
+        });
+      });
+    }
+
+    if (action === 'change_password') {
+      if (!requireAdmin()) return;
+      return getBody().then((body) => {
+        const currentPass = String(body.current_password || '');
+        const newPass = String(body.new_password || '');
+        if (newPass.length < 8) {
+          return sendJson(400, { success: false, error: 'New password must be at least 8 characters long.' });
+        }
+        const accounts = getAdminAccounts(store);
+        const match = accounts.find((a) => a.username === currentUser.username);
+        if (!match || !bcrypt.compareSync(currentPass, match.password_hash)) {
+          return sendJson(400, { success: false, error: 'Current password is incorrect.' });
+        }
+        match.password_hash = bcrypt.hashSync(newPass, 10);
+        appendAuditLog(store, 'ADMIN_PASSWORD_CHANGED', `User ${match.username} updated password`, match.username);
+        writeStore(store);
+        return sendJson(200, { success: true, message: 'Password changed successfully.' });
+      });
+    }
+
+    if (action === 'update_slug' || action === 'update_admin_slug') {
+      if (!requireAdmin()) return;
+      return getBody().then((body) => {
+        const newSlug = String(body.slug || body.new_slug || '').trim().replace(/^\/+|\/+$/g, '');
+        if (!newSlug || !/^[a-zA-Z0-9_-]{6,64}$/.test(newSlug)) {
+          return sendJson(400, { success: false, error: 'Slug must be 6-64 characters (letters, numbers, -, _).' });
+        }
+        const oldSlug = store.settings?.admin_slug || 'tcdashboard';
+        store.settings.admin_slug = newSlug;
+        appendAuditLog(store, 'ADMIN_SLUG_CHANGED', `Updated portal URL from '${oldSlug}' to '${newSlug}'`, currentUser.username);
+        writeStore(store);
+        return sendJson(200, { success: true, slug: newSlug, admin_slug: newSlug, message: 'Admin access URL updated.' });
       });
     }
 
     if (action === 'logout') {
-      return sendJson(200, { success: true, authenticated: false });
+      clearSession(req, res);
+      return sendJson(200, { success: true, authenticated: false, message: 'Session terminated' });
     }
 
-    return sendJson(200, { success: true });
+    return sendJson(400, { success: false, error: 'Unknown auth action' });
   }
 
   // --------------------------------------------------------------------------
@@ -736,12 +960,56 @@ export function devCmsMiddleware(req, res, next) {
   if (pathname === '/api/content.php') {
     const type = params.get('type') || 'projects';
 
-    // Page Sections (Website Pages & Visual Section-Wise CMS)
+    // Single-request fast bootstrap matching public/api/content.php
+    if (type === 'bootstrap' && method === 'GET') {
+      const isAuthed = Boolean(currentUser);
+      const blogs = isAuthed
+        ? (store.blog_posts || [])
+        : (store.blog_posts || []).filter((b) => b.status === 'published');
+
+      return sendJson(200, {
+        success: true,
+        data: {
+          settings: sanitizePublicSettings(store.settings, isAuthed),
+          branding: store.branding || INITIAL_STORE.branding,
+          page_sections_home: store.page_sections_home || INITIAL_STORE.page_sections_home,
+          about_content: store.about_content || INITIAL_STORE.about_content,
+          about_team: store.about_team || INITIAL_STORE.about_team,
+          services: store.services || INITIAL_STORE.services,
+          clients: store.clients || INITIAL_STORE.clients,
+          careers: store.careers || INITIAL_STORE.careers,
+          faqs: store.faqs || INITIAL_STORE.faqs,
+          social_links: store.social_links || DEFAULT_SOCIAL_LINKS,
+          navigation_config: store.navigation_config || null,
+          footer_config: store.footer_config || null,
+          projects: store.projects || [],
+          blogs,
+        }
+      });
+    }
+
+    // Social Media Links
+    if (type === 'social_links') {
+      if (method === 'GET') {
+        return sendJson(200, { success: true, data: store.social_links || DEFAULT_SOCIAL_LINKS });
+      }
+      if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
+        return getBody().then((body) => {
+          const links = Array.isArray(body.links) ? body.links : (Array.isArray(body) ? body : []);
+          store.social_links = links;
+          appendAuditLog(store, 'SOCIAL_LINKS_UPDATED', `Updated ${links.length} social media links`, currentUser.username);
+          writeStore(store);
+          return sendJson(200, { success: true, message: 'Social media links saved' });
+        });
+      }
+    }
+
+    // Page Sections
     if (type === 'page_sections') {
       const page = params.get('page') || 'home';
       if (method === 'GET') {
         if (page === 'all') {
-          // Return aggregated dictionary matching PHP content.php
           const pagesMap = {
             home: store.page_sections_home || [],
             about: store.page_sections_about || [],
@@ -754,8 +1022,7 @@ export function devCmsMiddleware(req, res, next) {
           };
           Object.keys(store).forEach((k) => {
             if (k.startsWith('page_sections_') && k !== 'page_sections_all') {
-              const p = k.replace('page_sections_', '');
-              pagesMap[p] = store[k];
+              pagesMap[k.replace('page_sections_', '')] = store[k];
             }
           });
           return sendJson(200, { success: true, page: 'all', data: pagesMap });
@@ -764,13 +1031,13 @@ export function devCmsMiddleware(req, res, next) {
         return sendJson(200, { success: true, page, data: sections });
       }
       if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
           const targetPage = body.page || page;
           const payload = body.sections !== undefined ? body.sections : body;
           store[`page_sections_${targetPage}`] = payload;
-          if (targetPage === 'home') {
-            store.page_sections_home = payload;
-          }
+          if (targetPage === 'home') store.page_sections_home = payload;
+          appendAuditLog(store, 'PAGE_SECTIONS_SAVED', `Updated sections for page: ${targetPage}`, currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, page: targetPage, message: `Sections for ${targetPage} saved successfully` });
         });
@@ -789,9 +1056,11 @@ export function devCmsMiddleware(req, res, next) {
         });
       }
       if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
           if (body.content) store.about_content = body.content;
           if (body.team) store.about_team = body.team;
+          appendAuditLog(store, 'ABOUT_UPDATED', 'Updated About Us leadership and pillars', currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, message: 'About content saved' });
         });
@@ -804,9 +1073,11 @@ export function devCmsMiddleware(req, res, next) {
         return sendJson(200, { success: true, data: store.services });
       }
       if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
           const items = body.services || body;
           if (Array.isArray(items)) store.services = items;
+          appendAuditLog(store, 'SERVICES_UPDATED', `Updated ${store.services.length} engineering disciplines`, currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, message: 'Services saved' });
         });
@@ -819,9 +1090,11 @@ export function devCmsMiddleware(req, res, next) {
         return sendJson(200, { success: true, data: store.clients });
       }
       if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
           const items = body.clients || body;
           if (Array.isArray(items)) store.clients = items;
+          appendAuditLog(store, 'CLIENTS_UPDATED', `Updated ${store.clients.length} institutional clients`, currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, message: 'Clients saved' });
         });
@@ -834,9 +1107,11 @@ export function devCmsMiddleware(req, res, next) {
         return sendJson(200, { success: true, data: store.careers });
       }
       if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
           const items = body.jobs || body;
           if (Array.isArray(items)) store.careers = items;
+          appendAuditLog(store, 'CAREERS_UPDATED', 'Updated careers vacancies', currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, message: 'Careers saved' });
         });
@@ -849,9 +1124,11 @@ export function devCmsMiddleware(req, res, next) {
         return sendJson(200, { success: true, data: store.faqs });
       }
       if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
           const items = body.faqs || body;
           if (Array.isArray(items)) store.faqs = items;
+          appendAuditLog(store, 'FAQS_UPDATED', 'Updated FAQ items', currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, message: 'FAQs saved' });
         });
@@ -864,34 +1141,67 @@ export function devCmsMiddleware(req, res, next) {
         return sendJson(200, { success: true, data: store.projects });
       }
       if (method === 'POST') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
           const id = body.id || 'proj-' + Date.now();
           const existingIdx = store.projects.findIndex((p) => p.id === id);
-          const item = { ...body, id };
+          const item = { ...body, id, enabled: body.enabled !== false };
           if (existingIdx >= 0) {
             store.projects[existingIdx] = item;
           } else {
             store.projects.unshift(item);
           }
+          appendAuditLog(store, 'PROJECT_SAVED', `Project ${id}: ${item.name || ''}`, currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, id, message: 'Project saved' });
         });
       }
       if (method === 'DELETE') {
+        if (!requireAdmin()) return;
         const id = params.get('id') || '';
         store.projects = store.projects.filter((p) => p.id !== id);
+        appendAuditLog(store, 'PROJECT_DELETED', `Project ${id} deleted`, currentUser.username);
         writeStore(store);
         return sendJson(200, { success: true, message: 'Project deleted' });
       }
     }
 
-    // Blogs CRUD
-    if (type === 'blogs') {
+    // Blogs CRUD (supports public guest submissions as 'pending')
+    if (type === 'blogs' || type === 'blog') {
       if (method === 'GET') {
-        return sendJson(200, { success: true, data: store.blog_posts });
+        const list = currentUser
+          ? (store.blog_posts || [])
+          : (store.blog_posts || []).filter((b) => b.status === 'published');
+        return sendJson(200, { success: true, data: list });
       }
       if (method === 'POST') {
         return getBody().then((body) => {
+          const isGuest = Boolean(body.guestSubmission) || !currentUser;
+          if (isGuest) {
+            const id = 'guest-post-' + Date.now();
+            const item = {
+              id,
+              title: String(body.title || '').trim(),
+              slug: String(body.title || 'article').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString().slice(-4),
+              excerpt: String(body.excerpt || ''),
+              body: String(body.body || ''),
+              coverImage: body.coverImage || '/images/hero-dubai-skyline.jpg',
+              category: String(body.category || 'COMMERCIAL MANAGEMENT'),
+              tags: Array.isArray(body.tags) ? body.tags : ['Guest Article'],
+              authorName: String(body.authorName || 'Contributor'),
+              authorRole: String(body.authorRole || 'Industry Contributor'),
+              authorAvatar: '',
+              contributorEmail: String(body.contributorEmail || ''),
+              status: 'pending',
+              readTime: 4,
+              publishedAt: new Date().toISOString().slice(0, 10),
+            };
+            store.blog_posts.unshift(item);
+            appendAuditLog(store, 'GUEST_BLOG_SUBMITTED', `Guest article submitted: ${item.title}`, 'visitor');
+            writeStore(store);
+            return sendJson(200, { success: true, id, message: 'Article received and queued for editorial review.' });
+          }
+
           const id = body.id || 'post-' + Date.now();
           const existingIdx = store.blog_posts.findIndex((b) => b.id === id);
           const item = { ...body, id };
@@ -900,13 +1210,16 @@ export function devCmsMiddleware(req, res, next) {
           } else {
             store.blog_posts.unshift(item);
           }
+          appendAuditLog(store, 'BLOG_POST_SAVED', `Article ${id} saved`, currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, id, message: 'Blog post saved' });
         });
       }
       if (method === 'DELETE') {
+        if (!requireAdmin()) return;
         const id = params.get('id') || '';
         store.blog_posts = store.blog_posts.filter((b) => b.id !== id);
+        appendAuditLog(store, 'BLOG_POST_DELETED', `Article ${id} deleted`, currentUser.username);
         writeStore(store);
         return sendJson(200, { success: true, message: 'Blog post deleted' });
       }
@@ -915,11 +1228,15 @@ export function devCmsMiddleware(req, res, next) {
     // Settings
     if (type === 'settings') {
       if (method === 'GET') {
-        return sendJson(200, { success: true, data: store.settings });
+        return sendJson(200, { success: true, data: sanitizePublicSettings(store.settings, Boolean(currentUser)) });
       }
       if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
-          store.settings = { ...store.settings, ...body };
+          const safeUpdates = { ...body };
+          delete safeUpdates.admin_slug;
+          store.settings = { ...store.settings, ...safeUpdates };
+          appendAuditLog(store, 'SETTINGS_UPDATED', 'Updated website settings', currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, message: 'Settings saved' });
         });
@@ -932,8 +1249,16 @@ export function devCmsMiddleware(req, res, next) {
         return sendJson(200, { success: true, data: store.branding });
       }
       if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
           store.branding = { ...store.branding, ...body };
+          if (body.siteName !== undefined) store.settings.site_name = body.siteName;
+          if (body.siteTagline !== undefined) store.settings.site_tagline = body.siteTagline;
+          if (body.siteLogoUrl !== undefined) store.settings.site_logo_url = body.siteLogoUrl;
+          if (body.siteLogoDarkUrl !== undefined) store.settings.site_logo_dark_url = body.siteLogoDarkUrl;
+          if (body.siteLogoMobileUrl !== undefined) store.settings.site_logo_mobile_url = body.siteLogoMobileUrl;
+          if (body.siteFaviconUrl !== undefined) store.settings.site_favicon_url = body.siteFaviconUrl;
+          appendAuditLog(store, 'BRANDING_UPDATED', 'Updated site branding assets', currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, message: 'Branding saved' });
         });
@@ -952,26 +1277,196 @@ export function devCmsMiddleware(req, res, next) {
         });
       }
       if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
         return getBody().then((body) => {
           if (body.navigation) store.navigation_config = body.navigation;
           if (body.footer) store.footer_config = body.footer;
+          appendAuditLog(store, 'NAVIGATION_UPDATED', 'Updated navigation & footer config', currentUser.username);
           writeStore(store);
           return sendJson(200, { success: true, message: 'Navigation saved' });
         });
       }
     }
 
-    // Contact Submissions
+    // SEO Settings
+    if (type === 'seo') {
+      if (method === 'GET') {
+        return sendJson(200, {
+          success: true,
+          data: {
+            seo_global_config: store.seo?.global || {},
+            page_meta_config: store.seo?.pages || {},
+          }
+        });
+      }
+      if (method === 'POST' || method === 'PUT') {
+        if (!requireAdmin()) return;
+        return getBody().then((body) => {
+          store.seo = {
+            global: body.global ?? store.seo?.global ?? {},
+            pages: body.pages ?? store.seo?.pages ?? {},
+          };
+          appendAuditLog(store, 'SEO_UPDATED', 'Updated SEO settings', currentUser.username);
+          writeStore(store);
+          return sendJson(200, { success: true, message: 'SEO settings saved' });
+        });
+      }
+    }
+
+    // Admin Users (RBAC)
+    if (type === 'admin_users') {
+      if (!requireAdmin()) return;
+      if (method === 'GET') {
+        const users = getAdminAccounts(store).map((a) => ({
+          id: a.id,
+          username: a.username,
+          email: a.email,
+          name: a.name,
+          role: a.role,
+          created_at: a.created_at,
+          last_login_at: a.last_login_at,
+        }));
+        return sendJson(200, { success: true, data: users });
+      }
+      if (method === 'POST') {
+        return getBody().then((body) => {
+          const username = String(body.username || '').trim();
+          const email = String(body.email || '').trim();
+          const name = String(body.name || '').trim();
+          const role = String(body.role || 'website_admin');
+          const password = String(body.password || '');
+          if (!username || !email || !name) {
+            return sendJson(400, { success: false, error: 'Username, email, and name are required.' });
+          }
+          const accounts = getAdminAccounts(store);
+          if (body.id) {
+            const idx = accounts.findIndex((a) => Number(a.id) === Number(body.id));
+            if (idx >= 0) {
+              accounts[idx] = {
+                ...accounts[idx],
+                username,
+                email,
+                name,
+                role,
+                ...(password.length >= 8 ? { password_hash: bcrypt.hashSync(password, 10) } : {}),
+              };
+            }
+          } else {
+            if (password.length < 8) {
+              return sendJson(400, { success: false, error: 'Password must be at least 8 characters.' });
+            }
+            accounts.push({
+              id: Date.now(),
+              username,
+              email,
+              name,
+              role,
+              password_hash: bcrypt.hashSync(password, 10),
+              created_at: new Date().toISOString(),
+              last_login_at: null,
+            });
+          }
+          store.admin_credentials = accounts;
+          appendAuditLog(store, 'USER_SAVED', `Admin user ${username} saved`, currentUser.username);
+          writeStore(store);
+          return sendJson(200, { success: true, message: 'Administrator account saved' });
+        });
+      }
+      if (method === 'DELETE') {
+        const id = Number(params.get('id'));
+        if (id === 1) {
+          return sendJson(403, { success: false, error: 'Primary Super Admin cannot be deleted.' });
+        }
+        store.admin_credentials = getAdminAccounts(store).filter((a) => Number(a.id) !== id);
+        writeStore(store);
+        return sendJson(200, { success: true, message: 'Administrator removed' });
+      }
+    }
+
+    // Chat Tags
+    if (type === 'chat_tags' || type === 'tags') {
+      if (method === 'GET') {
+        return sendJson(200, { success: true, data: store.chat_tags || [] });
+      }
+      if (!requireAdmin()) return;
+      if (method === 'POST') {
+        return getBody().then((body) => {
+          const id = body.id || 'tag-' + Date.now();
+          if (!Array.isArray(store.chat_tags)) store.chat_tags = [];
+          const idx = store.chat_tags.findIndex((t) => t.id === id);
+          const item = { ...body, id };
+          if (idx >= 0) store.chat_tags[idx] = item;
+          else store.chat_tags.push(item);
+          writeStore(store);
+          return sendJson(200, { success: true, id, message: 'Tag saved' });
+        });
+      }
+      if (method === 'DELETE') {
+        const id = params.get('id') || '';
+        store.chat_tags = (store.chat_tags || []).filter((t) => t.id !== id);
+        writeStore(store);
+        return sendJson(200, { success: true, message: 'Tag deleted' });
+      }
+    }
+
+    // Chat Sessions (Admin read requires auth; customer message POST is public)
+    if (type === 'chat_sessions') {
+      if (method === 'GET') {
+        if (!requireAdmin()) return;
+        return sendJson(200, { success: true, data: store.chat_sessions || [] });
+      }
+      if (method === 'POST') {
+        return getBody().then((body) => {
+          if (!Array.isArray(store.chat_sessions)) store.chat_sessions = [];
+          const sessionId = body.sessionId || 'session-' + Date.now();
+          let session = store.chat_sessions.find((s) => s.id === sessionId);
+          const msg = {
+            id: 'msg-' + Date.now(),
+            sessionId,
+            sender: body.sender || 'customer',
+            senderName: body.senderName || 'Visitor',
+            message: String(body.message || ''),
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            read: body.sender !== 'customer',
+          };
+          if (!session) {
+            session = {
+              id: sessionId,
+              customerName: body.customerName || 'Visitor Lead',
+              customerEmail: body.customerEmail || '',
+              customerCompany: body.customerCompany || '',
+              customerCountry: body.customerCountry || 'UAE',
+              status: 'waiting_agent',
+              priority: 'normal',
+              tags: ['New Lead'],
+              lastMessageText: msg.message,
+              lastMessageTime: 'Just now',
+              unreadAdminCount: 1,
+              unreadCustomerCount: 0,
+              messages: [msg],
+            };
+            store.chat_sessions.unshift(session);
+          } else {
+            session.messages = [...(session.messages || []), msg];
+            session.lastMessageText = msg.message;
+            session.lastMessageTime = 'Just now';
+          }
+          writeStore(store);
+          return sendJson(200, { success: true, sessionId, messageId: msg.id });
+        });
+      }
+    }
+
+    // Contact Submissions (Admin only)
     if (type === 'contact_submissions') {
+      if (!requireAdmin()) return;
       if (method === 'GET') {
         return sendJson(200, { success: true, data: store.contact_submissions });
       }
       if (method === 'POST') {
         return getBody().then((body) => {
-          const id = body.id;
-          const status = body.status || 'read';
-          const match = store.contact_submissions.find((s) => s.id === id);
-          if (match) match.status = status;
+          const match = store.contact_submissions.find((s) => s.id === body.id);
+          if (match) match.status = body.status || 'read';
           writeStore(store);
           return sendJson(200, { success: true });
         });
@@ -984,12 +1479,13 @@ export function devCmsMiddleware(req, res, next) {
       }
     }
 
-    // Audit logs
+    // Audit Logs (Admin only)
     if (type === 'audit_logs') {
+      if (!requireAdmin()) return;
       return sendJson(200, { success: true, data: store.audit_logs });
     }
 
-    return sendJson(200, { success: true, data: [] });
+    return sendJson(400, { success: false, error: 'Unknown content type' });
   }
 
   // --------------------------------------------------------------------------
@@ -998,6 +1494,7 @@ export function devCmsMiddleware(req, res, next) {
   if (pathname === '/api/enquiries.php') {
     const action = params.get('action') || 'list';
     if (action === 'list') {
+      if (!requireAdmin()) return;
       return sendJson(200, { success: true, data: store.quotations });
     }
     if (action === 'submit') {
@@ -1007,6 +1504,7 @@ export function devCmsMiddleware(req, res, next) {
           id,
           rfqNumber: body.rfqNumber || 'TCC-RFQ-' + Math.floor(1000 + Math.random() * 9000),
           customerName: body.customerName || 'Inquirer',
+          companyName: body.companyName || '',
           email: body.email || '',
           phone: body.phone || '',
           projectTitle: body.projectTitle || 'Consultancy RFP',
@@ -1022,9 +1520,9 @@ export function devCmsMiddleware(req, res, next) {
       });
     }
     if (action === 'update_quote') {
+      if (!requireAdmin()) return;
       return getBody().then((body) => {
-        const id = body.id;
-        const match = store.quotations.find((q) => q.id === id);
+        const match = store.quotations.find((q) => q.id === body.id);
         if (match) {
           Object.assign(match, body);
           writeStore(store);
@@ -1032,7 +1530,7 @@ export function devCmsMiddleware(req, res, next) {
         return sendJson(200, { success: true, message: 'Quote updated' });
       });
     }
-    return sendJson(200, { success: true });
+    return sendJson(400, { success: false, error: 'Unknown enquiries action' });
   }
 
   // --------------------------------------------------------------------------
@@ -1047,6 +1545,7 @@ export function devCmsMiddleware(req, res, next) {
           email: body.email || '',
           phone: body.phone || '',
           company: body.company || '',
+          subject: body.subject || 'General Engineering Inquiry',
           message: body.message || '',
           created_at: new Date().toISOString(),
           status: 'unread'
@@ -1056,19 +1555,121 @@ export function devCmsMiddleware(req, res, next) {
         return sendJson(200, { success: true, message: 'Message transmitted successfully.' });
       });
     }
-    return sendJson(200, { success: true });
+    return sendJson(405, { success: false, error: 'Method not allowed' });
   }
 
   // --------------------------------------------------------------------------
-  // 5. /api/media.php (Media Upload & Storage)
+  // 5. /api/media.php (100% SQL-Compatible Binary Image Storage & Streaming)
   // --------------------------------------------------------------------------
   if (pathname === '/api/media.php') {
+    // Public binary image streaming by ID: GET /api/media.php?id=<id>
+    const mediaId = params.get('id');
+    if (method === 'GET' && mediaId) {
+      const entry = (store.media || []).find((m) => String(m.id) === String(mediaId));
+      if (!entry) {
+        res.statusCode = 404;
+        res.end('Not Found');
+        return;
+      }
+      const mime = ALLOWED_IMAGE_MIMES.has(entry.mime_type) ? entry.mime_type : 'application/octet-stream';
+      let buf = null;
+      if (entry.data_base64) {
+        buf = Buffer.from(entry.data_base64, 'base64');
+      } else if (entry.filename) {
+        const diskPath = path.resolve(process.cwd(), 'public', 'uploads', path.basename(entry.filename));
+        if (fs.existsSync(diskPath)) {
+          buf = fs.readFileSync(diskPath);
+        }
+      }
+      if (!buf) {
+        res.statusCode = 404;
+        res.end('Not Found');
+        return;
+      }
+      res.statusCode = 200;
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Content-Length', buf.length);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      if (mime === 'image/svg+xml') {
+        res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      }
+      res.end(buf);
+      return;
+    }
+
+    // All other media operations require admin auth
+    if (!requireAdmin()) return;
+
     if (method === 'GET') {
-      return sendJson(200, { success: true, data: store.media || [] });
+      // Return metadata only (strip binary base64 blobs from listing response for speed)
+      const list = (store.media || []).map((m) => ({
+        id: m.id,
+        filename: m.filename,
+        original_name: m.original_name,
+        mime_type: m.mime_type,
+        file_size: m.file_size,
+        file_path: `/api/media.php?id=${m.id}`,
+        url: `/api/media.php?id=${m.id}`,
+        uploaded_by: m.uploaded_by || 'admin',
+        created_at: m.created_at,
+        stored_in_sql: Boolean(m.data_base64),
+      }));
+      return sendJson(200, { success: true, data: list });
     }
 
     if (method === 'POST') {
       const contentType = req.headers['content-type'] || '';
+
+      const saveBinaryMedia = (fileBuffer, originalName, rawMime) => {
+        const ext = (path.extname(originalName) || '.jpg').toLowerCase().replace(/[^a-z0-9.]/g, '');
+        const extToMime = {
+          '.png': 'image/png',
+          '.jpg': 'image/jpeg',
+          '.jpeg': 'image/jpeg',
+          '.webp': 'image/webp',
+          '.gif': 'image/gif',
+          '.svg': 'image/svg+xml',
+          '.ico': 'image/x-icon',
+        };
+        const mime = ALLOWED_IMAGE_MIMES.has(rawMime) ? rawMime : (extToMime[ext] || '');
+        if (!mime || !ALLOWED_IMAGE_MIMES.has(mime)) {
+          return sendJson(400, { success: false, error: 'Unsupported image format. Allowed: PNG, JPG, WEBP, GIF, SVG, ICO.' });
+        }
+        if (fileBuffer.length > 5 * 1024 * 1024) {
+          return sendJson(400, { success: false, error: 'Image exceeds 5MB maximum size.' });
+        }
+
+        const id = Date.now();
+        const safeName = `tc_${id}_${Math.random().toString(36).substring(2, 8)}${ext}`;
+        const sqlUrl = `/api/media.php?id=${id}`;
+
+        const mediaEntry = {
+          id,
+          filename: safeName,
+          original_name: originalName,
+          mime_type: mime,
+          file_size: fileBuffer.length,
+          file_path: sqlUrl,
+          data_base64: fileBuffer.toString('base64'),
+          uploaded_by: currentUser.username,
+          created_at: new Date().toISOString()
+        };
+
+        if (!Array.isArray(store.media)) store.media = [];
+        store.media.unshift(mediaEntry);
+        appendAuditLog(store, 'MEDIA_UPLOADED', `Stored image #${id} (${originalName}) in SQL store`, currentUser.username);
+        writeStore(store);
+
+        return sendJson(200, {
+          success: true,
+          id,
+          url: sqlUrl,
+          filename: safeName,
+          stored_in_sql: true,
+          message: 'Image stored in database successfully'
+        });
+      };
 
       // Multipart form upload
       if (contentType.includes('multipart/form-data')) {
@@ -1079,7 +1680,6 @@ export function devCmsMiddleware(req, res, next) {
             const buffer = Buffer.concat(chunks);
             const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
             const boundary = boundaryMatch ? (boundaryMatch[1] || boundaryMatch[2]) : null;
-
             if (!boundary) {
               return sendJson(400, { success: false, error: 'Invalid multipart boundary' });
             }
@@ -1098,39 +1698,13 @@ export function devCmsMiddleware(req, res, next) {
               const fileMatch = headerText.match(/filename="([^"]+)"/i);
               if (fileMatch) {
                 const originalName = fileMatch[1];
-                const ext = path.extname(originalName) || '.jpg';
-                const cleanExt = ext.toLowerCase().replace(/[^a-z0-9.]/g, '');
-                const safeName = `tc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}${cleanExt}`;
-                
+                const partMimeMatch = headerText.match(/Content-Type:\s*([^\r\n;]+)/i);
+                const partMime = partMimeMatch ? partMimeMatch[1].trim().toLowerCase() : '';
                 let fileData = part.subarray(headerEnd + 4);
                 if (fileData.length >= 2 && fileData[fileData.length - 2] === 13 && fileData[fileData.length - 1] === 10) {
                   fileData = fileData.subarray(0, fileData.length - 2);
                 }
-
-                const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
-                if (!fs.existsSync(uploadsDir)) {
-                  fs.mkdirSync(uploadsDir, { recursive: true });
-                }
-                fs.writeFileSync(path.join(uploadsDir, safeName), fileData);
-
-                const publicUrl = `/uploads/${safeName}`;
-                const mediaEntry = {
-                  id: Date.now(),
-                  filename: safeName,
-                  original_name: originalName,
-                  mime_type: contentType.includes('image/png') ? 'image/png' : contentType.includes('image/svg') ? 'image/svg+xml' : 'image/jpeg',
-                  file_size: fileData.length,
-                  file_path: publicUrl,
-                  created_at: new Date().toISOString()
-                };
-
-                if (!Array.isArray(store.media)) {
-                  store.media = [];
-                }
-                store.media.unshift(mediaEntry);
-                writeStore(store);
-
-                return sendJson(200, { success: true, url: publicUrl, filename: safeName, message: 'Upload successful' });
+                return saveBinaryMedia(fileData, originalName, partMime);
               }
             }
             return sendJson(400, { success: false, error: 'No valid file in upload' });
@@ -1145,35 +1719,13 @@ export function devCmsMiddleware(req, res, next) {
       return getBody().then((body) => {
         const dataUrl = body.dataUrl || body.base64 || body.file;
         if (typeof dataUrl === 'string' && dataUrl.startsWith('data:')) {
-          const match = dataUrl.match(/^data:([a-zA-Z0-9/+-]+);base64,(.+)$/);
+          const match = dataUrl.match(/^data:([a-zA-Z0-9/+.+-]+);base64,(.+)$/);
           if (match) {
-            const mime = match[1];
-            const base64Data = match[2];
-            const ext = mime.split('/')[1]?.replace(/[^a-z0-9]/g, '') || 'jpg';
-            const safeName = `tc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
-            const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
-            if (!fs.existsSync(uploadsDir)) {
-              fs.mkdirSync(uploadsDir, { recursive: true });
-            }
-            fs.writeFileSync(path.join(uploadsDir, safeName), Buffer.from(base64Data, 'base64'));
-            const publicUrl = `/uploads/${safeName}`;
-
-            const mediaEntry = {
-              id: Date.now(),
-              filename: safeName,
-              original_name: body.originalName || safeName,
-              mime_type: mime,
-              file_size: Math.round((base64Data.length * 3) / 4),
-              file_path: publicUrl,
-              created_at: new Date().toISOString()
-            };
-            if (!Array.isArray(store.media)) {
-              store.media = [];
-            }
-            store.media.unshift(mediaEntry);
-            writeStore(store);
-
-            return sendJson(200, { success: true, url: publicUrl, filename: safeName });
+            const mime = match[1].toLowerCase();
+            const fileBuffer = Buffer.from(match[2], 'base64');
+            const ext = mime === 'image/svg+xml' ? 'svg' : (mime.split('/')[1]?.replace(/[^a-z0-9]/g, '') || 'jpg');
+            const originalName = body.originalName || `upload.${ext}`;
+            return saveBinaryMedia(fileBuffer, originalName, mime);
           }
         }
         return sendJson(400, { success: false, error: 'Invalid media upload payload' });
@@ -1184,12 +1736,13 @@ export function devCmsMiddleware(req, res, next) {
       const id = params.get('id');
       if (Array.isArray(store.media)) {
         store.media = store.media.filter((m) => String(m.id) !== String(id));
+        appendAuditLog(store, 'MEDIA_DELETED', `Deleted image #${id}`, currentUser.username);
         writeStore(store);
       }
       return sendJson(200, { success: true, message: 'Media item deleted' });
     }
 
-    return sendJson(200, { success: true });
+    return sendJson(405, { success: false, error: 'Method not allowed' });
   }
 
   next();

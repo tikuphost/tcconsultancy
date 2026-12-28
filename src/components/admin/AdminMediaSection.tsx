@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { mediaApi } from '../../services/api';
+import { withBasePath } from '../../utils/mediaAssets';
 import { MediaItem } from '../../types';
 import {
   Image as ImageIcon,
@@ -217,9 +218,9 @@ export const AdminMediaSection: React.FC = () => {
             >
               {/* Thumbnail */}
               <div className="relative aspect-[16/10] bg-slate-900 overflow-hidden flex items-center justify-center">
-                {isImage ? (
+                {isImage && item.file_path?.trim() ? (
                   <img
-                    src={item.file_path}
+                    src={withBasePath(item.file_path)}
                     alt={item.original_name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />

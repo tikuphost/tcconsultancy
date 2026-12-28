@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { contentApi } from '../../services/api';
+import { withBasePath } from '../../utils/mediaAssets';
 import {
   Building,
   Save,
@@ -11,7 +12,9 @@ import {
   ShieldCheck,
   Award,
   RefreshCw,
-  Edit2
+  Edit2,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 interface TeamMember {
@@ -21,6 +24,7 @@ interface TeamMember {
   credentials: string;
   bio: string;
   image: string;
+  enabled?: boolean;
 }
 
 const DEFAULT_TEAM: TeamMember[] = [
@@ -30,7 +34,8 @@ const DEFAULT_TEAM: TeamMember[] = [
     role: 'Managing Director & Chartered Surveyor',
     credentials: 'BSc Civil Eng., MRICS, Chartered Project Professional',
     bio: 'Over 28 years directing multidisciplinary engineering teams across GCC megaprojects, specialized in FIDIC contract arbitration and commercial feasibility.',
-    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80'
+    image: '',
+    enabled: true
   },
   {
     id: 'team-2',
@@ -38,7 +43,8 @@ const DEFAULT_TEAM: TeamMember[] = [
     role: 'Head of Commercial Management & QS',
     credentials: 'BSc (Hons) Quantity Surveying, MRICS, AACEI',
     bio: 'Chartered quantity surveyor with extensive track record in high-rise towers, marine structures, and independent final account reconciliation.',
-    image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=600&q=80'
+    image: '',
+    enabled: true
   },
   {
     id: 'team-3',
@@ -46,7 +52,8 @@ const DEFAULT_TEAM: TeamMember[] = [
     role: 'Chief Architect & Design Lead',
     credentials: 'MArch, RIBA, Certified Sustainable Design Professional',
     bio: 'Lead architect specializing in pre-design spatial programming, statutory municipality approvals, and climate-responsive commercial designs.',
-    image: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=80'
+    image: '',
+    enabled: true
   },
   {
     id: 'team-4',
@@ -54,7 +61,8 @@ const DEFAULT_TEAM: TeamMember[] = [
     role: 'Principal Structural & Geotechnical Engineer',
     credentials: 'PhD Structural Mechanics, CEng, FICE',
     bio: 'Forensic structural engineering specialist advising on deep marine diaphragm walls, high-rise wind engineering, and seismic risk mitigation.',
-    image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=600&q=80'
+    image: '',
+    enabled: true
   }
 ];
 
@@ -133,10 +141,38 @@ export const AdminAboutSection: React.FC = () => {
       role: 'Senior Project Consultant',
       credentials: 'BSc Eng., Professional Member',
       bio: 'Professional engineer contributing to multidisciplinary GCC assignments.',
-      image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'
+      image: '',
+      enabled: true
     };
     setTeam([...team, newM]);
     setEditingMember(newM);
+  };
+
+  const handleToggleMemberEnabled = async (id: string) => {
+    const target = team.find((m) => m.id === id);
+    if (!target) return;
+    const nextEnabled = target.enabled === false;
+    const updatedTeam = team.map((m) => (m.id === id ? { ...m, enabled: nextEnabled } : m));
+    setTeam(updatedTeam);
+    await saveAboutContent({
+      content: {
+        headline,
+        introText,
+        directorExperienceYears,
+        directorBio,
+        pillar1Title,
+        pillar1Desc,
+        pillar2Title,
+        pillar2Desc,
+        pillar3Title,
+        pillar3Desc,
+      },
+      team: updatedTeam,
+    });
+    showToast(
+      `"${target.name}" is now ${nextEnabled ? 'visible' : 'hidden'} on the About page.`,
+      'info'
+    );
   };
 
   const handleDeleteMember = (id: string) => {
@@ -306,42 +342,74 @@ export const AdminAboutSection: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {team.map((member) => (
-            <div
-              key={member.id}
-              className="p-4 rounded-xl border border-[#E3E6EB] bg-slate-50 flex gap-4 items-start"
-            >
-              <img
-                src={member.image}
-                alt={member.name}
-                className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-200"
-              />
-              <div className="flex-1 min-w-0 space-y-1">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-extrabold text-[#0B1F3A] truncate">{member.name}</h4>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => setEditingMember(member)}
-                      className="p-1 text-slate-500 hover:text-[#0B1F3A]"
-                      title="Edit"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteMember(member.id)}
-                      className="p-1 text-red-500 hover:text-red-700"
-                      title="Remove"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+          {team.map((member) => {
+            const isEnabled = member.enabled !== false;
+            return (
+              <div
+                key={member.id}
+                className={`p-4 rounded-xl border border-[#E3E6EB] bg-slate-50 flex gap-4 items-start transition ${
+                  isEnabled ? '' : 'opacity-60'
+                }`}
+              >
+                {member.image?.trim() ? (
+                  <img
+                    src={withBasePath(member.image)}
+                    alt={member.name}
+                    referrerPolicy="no-referrer"
+                    className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-200"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-xl bg-[#0B1F3A] text-white font-heading font-bold text-base flex items-center justify-center shrink-0 relative overflow-hidden">
+                    <div className="absolute bottom-0 inset-x-0 h-1 bg-[#F5A623]" />
+                    <span>
+                      {(member.name || 'TC')
+                        .replace(/^(Eng\.|Dr\.|Mr\.|Ms\.)\s+/i, '')
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((part) => part[0]?.toUpperCase() || '')
+                        .join('') || 'TC'}
+                    </span>
                   </div>
+                )}
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-extrabold text-[#0B1F3A] truncate">{member.name}</h4>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMemberEnabled(member.id)}
+                        className={`p-1 rounded transition cursor-pointer ${
+                          isEnabled ? 'text-emerald-700 hover:bg-emerald-50' : 'text-slate-400 hover:bg-slate-200'
+                        }`}
+                        title={isEnabled ? 'Hide from About page' : 'Show on About page'}
+                      >
+                        {isEnabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingMember(member)}
+                        className="p-1 text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                        title="Edit"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMember(member.id)}
+                        className="p-1 text-red-500 hover:text-red-700 cursor-pointer"
+                        title="Remove"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="text-[11px] font-bold text-[#F5A623]">{member.role}</div>
+                  <div className="text-[10px] font-mono text-slate-500">{member.credentials}</div>
+                  <p className="text-[11px] text-[#5A6678] line-clamp-2 pt-1">{member.bio}</p>
                 </div>
-                <div className="text-[11px] font-bold text-[#F5A623]">{member.role}</div>
-                <div className="text-[10px] font-mono text-slate-500">{member.credentials}</div>
-                <p className="text-[11px] text-[#5A6678] line-clamp-2 pt-1">{member.bio}</p>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

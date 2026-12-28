@@ -21,6 +21,104 @@ if (!$pdo) {
 
 switch ($type) {
     // --------------------------------------------------------------------------
+    // SINGLE-REQUEST FAST BOOTSTRAP (ALL PUBLIC WEBSITE SQL DATA IN 1 ROUND-TRIP)
+    // --------------------------------------------------------------------------
+    case 'bootstrap':
+        $settingsStmt = $pdo->query("SELECT setting_key, setting_value FROM website_settings");
+        $rawSettings = [];
+        $publicSettings = [];
+        $sensitiveKeys = ['admin_slug', 'smtp_pass', 'smtp_user', 'smtp_host', 'smtp_port', 'smtp_encryption'];
+        while ($row = $settingsStmt->fetch()) {
+            $rawSettings[$row['setting_key']] = $row['setting_value'];
+            if (is_admin_logged_in() || !in_array($row['setting_key'], $sensitiveKeys, true)) {
+                $publicSettings[$row['setting_key']] = $row['setting_value'];
+            }
+        }
+
+        $decodeJson = function($key, $fallback) use ($rawSettings) {
+            if (!isset($rawSettings[$key]) || $rawSettings[$key] === '' || $rawSettings[$key] === null) {
+                return $fallback;
+            }
+            $decoded = json_decode($rawSettings[$key], true);
+            return ($decoded !== null) ? $decoded : $fallback;
+        };
+
+        $branding = [
+            'siteName'          => $rawSettings['site_name'] ?? 'TC Consultancy FZC',
+            'siteTagline'       => $rawSettings['site_tagline'] ?? 'Engineering & Project Management',
+            'siteLogoUrl'       => $rawSettings['site_logo_url'] ?? '',
+            'siteLogoDarkUrl'   => $rawSettings['site_logo_dark_url'] ?? '',
+            'siteLogoMobileUrl' => $rawSettings['site_logo_mobile_url'] ?? '',
+            'siteFaviconUrl'    => $rawSettings['site_favicon_url'] ?? '',
+            'brandingUpdatedAt' => $rawSettings['branding_updated_at'] ?? date('Y-m-d H:i:s'),
+        ];
+
+        $projRows = $pdo->query("SELECT * FROM projects ORDER BY is_featured DESC, created_at DESC")->fetchAll();
+        $projectsData = array_map(function($r) {
+            return [
+                'id'          => $r['id'],
+                'name'        => $r['name'],
+                'service'     => $r['service'],
+                'client'      => $r['client'],
+                'consultant'  => $r['consultant'],
+                'value'       => $r['project_value'],
+                'location'    => $r['location'],
+                'category'    => $r['category'],
+                'status'      => $r['status'],
+                'image'       => $r['image'],
+                'isFeatured'  => (bool)$r['is_featured'],
+                'enabled'     => isset($r['is_enabled']) ? (bool)$r['is_enabled'] : true,
+                'coordinates' => !empty($r['coordinates']) ? json_decode($r['coordinates'], true) : null,
+                'year'        => $r['year'],
+                'description' => $r['description']
+            ];
+        }, $projRows);
+
+        $blogSql = is_admin_logged_in()
+            ? "SELECT * FROM blog_posts ORDER BY published_at DESC"
+            : "SELECT * FROM blog_posts WHERE status = 'published' ORDER BY published_at DESC";
+        $blogRows = $pdo->query($blogSql)->fetchAll();
+        $blogsData = array_map(function($r) {
+            return [
+                'id'           => $r['id'],
+                'title'        => $r['title'],
+                'slug'         => $r['slug'],
+                'excerpt'      => $r['excerpt'],
+                'body'         => $r['body'],
+                'coverImage'   => $r['cover_image'],
+                'category'     => $r['category'],
+                'tags'         => array_map('trim', explode(',', $r['tags'] ?? '')),
+                'authorName'   => $r['author_name'],
+                'authorRole'   => $r['author_role'],
+                'authorAvatar' => $r['author_avatar'],
+                'status'       => $r['status'],
+                'readTime'     => (int)$r['read_time'],
+                'publishedAt'  => $r['published_at']
+            ];
+        }, $blogRows);
+
+        json_response([
+            'success' => true,
+            'data' => [
+                'settings'           => $publicSettings,
+                'branding'           => $branding,
+                'page_sections_home' => $decodeJson('page_sections_home', null),
+                'about_content'      => $decodeJson('page_about_content', null),
+                'about_team'         => $decodeJson('page_about_team', null),
+                'services'           => $decodeJson('page_services_list', null),
+                'clients'            => $decodeJson('page_clients', null),
+                'careers'            => $decodeJson('page_careers_jobs', null),
+                'faqs'               => $decodeJson('page_faqs', null),
+                'social_links'       => $decodeJson('social_links_config', null),
+                'navigation_config'  => $decodeJson('navigation_config', null),
+                'footer_config'      => $decodeJson('footer_config', null),
+                'projects'           => $projectsData,
+                'blogs'              => $blogsData,
+            ]
+        ]);
+        break;
+
+    // --------------------------------------------------------------------------
     // PROJECTS
     // --------------------------------------------------------------------------
     case 'projects':
@@ -40,6 +138,7 @@ switch ($type) {
                     'status'      => $r['status'],
                     'image'       => $r['image'],
                     'isFeatured'  => (bool)$r['is_featured'],
+                    'enabled'     => isset($r['is_enabled']) ? (bool)$r['is_enabled'] : true,
                     'coordinates' => !empty($r['coordinates']) ? json_decode($r['coordinates'], true) : null,
                     'year'        => $r['year'],
                     'description' => $r['description']
@@ -51,7 +150,18 @@ switch ($type) {
             require_admin_auth();
             $in = get_json_input();
             $id = !empty($in['id']) ? $in['id'] : 'proj-' . time();
-            $stmt = $pdo->prepare("INSERT INTO projects (id, name, service, client, consultant, project_value, location, category, status, image, is_featured, coordinates, year, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name=VALUES(name), service=VALUES(service), client=VALUES(client), consultant=VALUES(consultant), project_value=VALUES(project_value), location=VALUES(location), category=VALUES(category), status=VALUES(status), image=VALUES(image), is_featured=VALUES(is_featured), coordinates=VALUES(coordinates), year=VALUES(year), description=VALUES(description)");
+            $isEnabled = (isset($in['enabled']) && $in['enabled'] === false) ? 0 : 1;
+
+            try {
+                $chkCol = $pdo->query("SHOW COLUMNS FROM projects LIKE 'is_enabled'");
+                if (!$chkCol || !$chkCol->fetch()) {
+                    $pdo->exec("ALTER TABLE projects ADD COLUMN is_enabled TINYINT(1) NOT NULL DEFAULT 1 AFTER is_featured");
+                }
+            } catch (Exception $e) {
+                // Ignore if already exists
+            }
+
+            $stmt = $pdo->prepare("INSERT INTO projects (id, name, service, client, consultant, project_value, location, category, status, image, is_featured, is_enabled, coordinates, year, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name=VALUES(name), service=VALUES(service), client=VALUES(client), consultant=VALUES(consultant), project_value=VALUES(project_value), location=VALUES(location), category=VALUES(category), status=VALUES(status), image=VALUES(image), is_featured=VALUES(is_featured), is_enabled=VALUES(is_enabled), coordinates=VALUES(coordinates), year=VALUES(year), description=VALUES(description)");
             
             $stmt->execute([
                 $id,
@@ -63,8 +173,9 @@ switch ($type) {
                 sanitize_string($in['location'] ?? 'UAE'),
                 sanitize_string($in['category'] ?? 'Commercial'),
                 sanitize_string($in['status'] ?? 'completed'),
-                $in['image'] ?? 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80',
+                $in['image'] ?? '/images/project-marina-tower.jpg',
                 !empty($in['isFeatured']) ? 1 : 0,
+                $isEnabled,
                 !empty($in['coordinates']) ? json_encode($in['coordinates']) : null,
                 sanitize_string($in['year'] ?? date('Y')),
                 sanitize_string($in['description'] ?? '')
@@ -854,6 +965,27 @@ switch ($type) {
                 json_response(['success' => true, 'message' => 'Inquiry deleted']);
             }
             json_response(['success' => false, 'error' => 'Missing ID'], 400);
+        }
+        break;
+
+    // --------------------------------------------------------------------------
+    // SOCIAL MEDIA LINKS CONFIGURATION
+    // --------------------------------------------------------------------------
+    case 'social_links':
+        if ($method === 'GET') {
+            $stmt = $pdo->prepare("SELECT setting_value FROM website_settings WHERE setting_key = 'social_links_config'");
+            $stmt->execute();
+            $val = $stmt->fetchColumn();
+            $links = $val ? json_decode($val, true) : [];
+            json_response(['success' => true, 'data' => $links]);
+        } elseif ($method === 'POST' || $method === 'PUT') {
+            require_admin_auth();
+            $in = get_json_input();
+            $links = isset($in['links']) ? $in['links'] : (is_array($in) ? $in : []);
+            $stmt = $pdo->prepare("INSERT INTO website_settings (setting_key, setting_value) VALUES ('social_links_config', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+            $stmt->execute([json_encode($links)]);
+            log_audit_event('SOCIAL_LINKS_UPDATED', 'Updated social media links configuration');
+            json_response(['success' => true, 'message' => 'Social media links saved to SQL']);
         }
         break;
 

@@ -21,12 +21,14 @@ import {
   HelpCircle,
   Image as ImageIcon,
   Mail,
+  Share2,
 } from 'lucide-react';
 
 interface AdminTopNavProps {
   currentTab: string;
   onSelectTab: (tab: string) => void;
   onOpenMobileMenu: () => void;
+  onSignedOut?: () => void;
 }
 
 interface QuickJumpItem {
@@ -40,28 +42,29 @@ interface QuickJumpItem {
 const TAB_TITLES: Record<string, { section: string; title: string }> = {
   dashboard: { section: 'Overview', title: 'Website Manager' },
   overview: { section: 'Overview', title: 'Website Manager' },
-  homepage: { section: 'Website Content', title: 'Homepage & Banners' },
-  builder: { section: 'Website Content', title: 'Homepage & Banners' },
-  pages: { section: 'Website Content', title: 'All Pages Editor' },
-  about: { section: 'Website Content', title: 'About Us & Leadership' },
-  services: { section: 'Website Content', title: 'Services & Stages' },
-  projects: { section: 'Website Content', title: 'Projects Portfolio' },
-  clients: { section: 'Website Content', title: 'Clients & Logos' },
-  careers: { section: 'Website Content', title: 'Careers & Job Openings' },
-  blog: { section: 'Website Content', title: 'Blog & Articles' },
-  faqs: { section: 'Website Content', title: 'Frequently Asked Questions' },
-  quotations: { section: 'Customer Inbox', title: 'Quote Requests (RFQs)' },
-  chat: { section: 'Customer Inbox', title: 'Live Chat Inbox' },
-  contact: { section: 'Customer Inbox', title: 'Contact Messages' },
-  branding: { section: 'Look & Feel', title: 'Logo & Brand Identity' },
-  navigation: { section: 'Look & Feel', title: 'Top Menu & Footer' },
-  media: { section: 'Look & Feel', title: 'Photos & Media Library' },
-  settings: { section: 'Look & Feel', title: 'Office, Phone & Settings' },
+  homepage: { section: 'Website Sections', title: 'Home & Hero Banners' },
+  builder: { section: 'Website Sections', title: 'Home & Hero Banners' },
+  pages: { section: 'Website Sections', title: 'All Pages Overview' },
+  about: { section: 'Website Sections', title: 'About & Leadership Team' },
+  services: { section: 'Website Sections', title: 'Services & Capabilities' },
+  projects: { section: 'Website Sections', title: 'Projects' },
+  clients: { section: 'Website Sections', title: 'Clients' },
+  careers: { section: 'Website Sections', title: 'Careers' },
+  blog: { section: 'Website Sections', title: 'Blog' },
+  faqs: { section: 'Website Sections', title: 'FAQs' },
+  social: { section: 'Brand & Channels', title: 'Social Media Links' },
+  quotations: { section: 'Customer Inbox', title: 'RFQ / Quote Requests' },
+  chat: { section: 'Customer Inbox', title: 'Live Chat' },
+  contact: { section: 'Customer Inbox', title: 'Contact Inquiries' },
+  branding: { section: 'Brand & Channels', title: 'Logo & Branding' },
+  navigation: { section: 'Brand & Channels', title: 'Header Menu & Footer' },
+  media: { section: 'Brand & Channels', title: 'Media Library (SQL)' },
+  settings: { section: 'Brand & Channels', title: 'Office & Contact Info' },
   seo: { section: 'Advanced Tools', title: 'Search Engine (SEO)' },
   tags: { section: 'Advanced Tools', title: 'Chat Labels & Tags' },
   users: { section: 'Advanced Tools', title: 'Team Accounts' },
   audit: { section: 'Advanced Tools', title: 'Activity History' },
-  database: { section: 'Advanced Tools', title: 'Data & Backup' },
+  database: { section: 'Advanced Tools', title: 'SQL Database & Backup' },
 };
 
 const QUICK_JUMP_ITEMS: QuickJumpItem[] = [
@@ -87,8 +90,15 @@ const QUICK_JUMP_ITEMS: QuickJumpItem[] = [
     icon: Users,
   },
   {
+    tab: 'social',
+    title: 'Social Media Links',
+    hint: 'Manage LinkedIn, WhatsApp, Instagram, Facebook, X, YouTube & visibility toggles',
+    keywords: 'social media linkedin whatsapp instagram facebook twitter youtube icon links',
+    icon: Share2,
+  },
+  {
     tab: 'branding',
-    title: 'Logo & Brand Identity',
+    title: 'Logo & Branding',
     hint: 'Upload website logo, footer logo, favicon, and company name',
     keywords: 'logo brand icon favicon company name tagline',
     icon: Palette,
@@ -169,6 +179,7 @@ export const AdminTopNav: React.FC<AdminTopNavProps> = ({
   currentTab,
   onSelectTab,
   onOpenMobileMenu,
+  onSignedOut,
 }) => {
   const { setIsAdminMode, showToast } = useApp();
   const [query, setQuery] = useState('');
@@ -199,19 +210,18 @@ export const AdminTopNav: React.FC<AdminTopNavProps> = ({
   }, [query]);
 
   const handleExitToWebsite = () => {
-    sessionStorage.removeItem('tc_preview_active');
     window.history.pushState({}, '', '/');
     setIsAdminMode(false);
   };
 
   const handleSignOut = async () => {
-    sessionStorage.removeItem('tc_preview_active');
     try {
       const { authApi } = await import('../../services/api');
       await authApi.logout();
     } catch {
       // Proceed cleanly
     }
+    if (onSignedOut) onSignedOut();
     window.history.pushState({}, '', '/');
     setIsAdminMode(false);
     showToast('Signed out of TC Website Manager', 'info');

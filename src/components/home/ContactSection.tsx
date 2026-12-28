@@ -1,21 +1,37 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { contactApi } from '../../services/api';
-import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, MessageCircle } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, MessageCircle, ShieldCheck, ExternalLink } from 'lucide-react';
 import { RichHomepageSection } from '../../types';
+import { SERVICE_PILLARS } from '../../data/seedData';
+import { sanitizeExternalUrl } from '../../utils/mediaAssets';
 
 interface ContactSectionProps {
   sectionConfig?: RichHomepageSection;
 }
 
 export const ContactSection: React.FC<ContactSectionProps> = ({ sectionConfig }) => {
-  const { showToast, websiteSettings } = useApp();
+  const { showToast, websiteSettings, servicesContent, socialLinks } = useApp();
+  const disciplineOptions = (
+    Array.isArray(servicesContent) && servicesContent.length > 0 ? servicesContent : SERVICE_PILLARS
+  )
+    .filter((s) => s.enabled !== false)
+    .map((s) => s.title);
+
+  const contactSocialLinks = (Array.isArray(socialLinks) ? socialLinks : [])
+    .filter((s) => s.enabled !== false && s.showInContact)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .map((s) => ({ ...s, safeUrl: sanitizeExternalUrl(s.url) }))
+    .filter((s) => Boolean(s.safeUrl));
+
+  const defaultDiscipline = disciplineOptions[0] || 'Design Consultancy — Architectural & MEP Works';
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
     company: '',
-    service: 'Design Consultancy',
+    service: defaultDiscipline,
     message: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,7 +68,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ sectionConfig })
         email: '',
         phone: '',
         company: '',
-        service: 'Design Consultancy',
+        service: defaultDiscipline,
         message: '',
       });
     } catch {
@@ -162,6 +178,28 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ sectionConfig })
                 <Clock className="w-4 h-4 text-slate-400" />
                 <span>Monday – Friday · 08:30 AM – 06:00 PM GST (UTC+4)</span>
               </div>
+
+              {contactSocialLinks.length > 0 && (
+                <div className="pt-3 border-t border-slate-100">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Official Social Channels
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {contactSocialLinks.map((item) => (
+                      <a
+                        key={item.id}
+                        href={item.safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F8FAFC] border border-slate-200 hover:border-[#0B1F3A]/40 text-xs font-semibold text-[#0B1F3A] transition-colors"
+                      >
+                        <span>{item.label}</span>
+                        <ExternalLink className="w-3 h-3 text-slate-400" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -178,13 +216,19 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ sectionConfig })
                 <p className="text-sm text-slate-600 max-w-md mx-auto">
                   Thank you for contacting TC Consultancy. A senior director or chartered quantity surveyor will respond within one business day.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSubmitted(false)}
-                  className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#0B1F3A] text-white text-xs font-semibold hover:bg-[#16345C] transition-colors cursor-pointer"
-                >
-                  Send Another Inquiry
-                </button>
+                <div className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#F5F9FE] border border-[#00448C]/15 text-xs font-medium text-[#0B1F3A] max-w-md mx-auto">
+                  <ShieldCheck className="w-4 h-4 text-[#00448C] shrink-0" />
+                  <span>Note: We respect your data privacy while handling the services</span>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setSubmitted(false)}
+                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#0B1F3A] text-white text-xs font-semibold hover:bg-[#16345C] transition-colors cursor-pointer"
+                  >
+                    Send Another Inquiry
+                  </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
@@ -248,11 +292,11 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ sectionConfig })
                       onChange={(e) => setFormData({ ...formData, service: e.target.value })}
                       className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
                     >
-                      <option>Design Consultancy</option>
-                      <option>Project Management</option>
-                      <option>Commercial Management &amp; QS</option>
-                      <option>Procurement Strategy</option>
-                      <option>FIDIC Contract / Claims Audit</option>
+                      {disciplineOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>

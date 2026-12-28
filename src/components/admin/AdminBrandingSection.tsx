@@ -342,7 +342,7 @@ export const AdminBrandingSection: React.FC = () => {
 
             {/* Preview Box (Deep Blue Footer Background) */}
             <div className="p-4 rounded-xl bg-[#071528] border border-slate-800 flex items-center justify-center min-h-[120px] mb-4 relative overflow-hidden group">
-              {logoDarkUrl ? (
+              {withBasePath(logoDarkUrl) ? (
                 <img
                   src={withBasePath(logoDarkUrl)}
                   alt="Footer Logo"
@@ -414,8 +414,8 @@ export const AdminBrandingSection: React.FC = () => {
             <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 min-h-[120px] mb-4 flex flex-col justify-center items-center gap-3">
               <div className="w-full max-w-xs bg-white rounded-t-lg border-t border-x border-slate-300 p-2 shadow-sm flex items-center gap-2">
                 <div className="w-5 h-5 rounded flex items-center justify-center overflow-hidden shrink-0 border border-slate-200 bg-white">
-                  {faviconUrl ? (
-                    <img src={faviconUrl} alt="Favicon" className="w-4 h-4 object-contain" />
+                  {withBasePath(faviconUrl) ? (
+                    <img src={withBasePath(faviconUrl)} alt="Favicon" className="w-4 h-4 object-contain" />
                   ) : (
                     <div className="w-4 h-4 rounded bg-[#F5A623] text-[#0B1F3A] font-bold text-[8px] flex items-center justify-center">
                       TC

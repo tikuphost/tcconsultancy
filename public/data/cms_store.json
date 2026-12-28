@@ -22,10 +22,67 @@
     "siteLogoMobileUrl": "/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png",
     "siteFaviconUrl": ""
   },
+  "social_links": [
+    {
+      "id": "social-linkedin",
+      "platform": "linkedin",
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com",
+      "enabled": true,
+      "showInFooter": true,
+      "showInContact": true
+    },
+    {
+      "id": "social-whatsapp",
+      "platform": "whatsapp",
+      "label": "WhatsApp (+91 8105233700)",
+      "url": "https://wa.me/918105233700?text=Hello%20TC%20Consultancy,%20I%20would%20like%20to%20inquire%20about%20your%20engineering%20consultancy%20services.",
+      "enabled": true,
+      "showInFooter": true,
+      "showInContact": true,
+      "showFloating": true
+    },
+    {
+      "id": "social-twitter",
+      "platform": "twitter",
+      "label": "X (Twitter)",
+      "url": "https://x.com",
+      "enabled": true,
+      "showInFooter": true,
+      "showInContact": false
+    },
+    {
+      "id": "social-facebook",
+      "platform": "facebook",
+      "label": "Facebook",
+      "url": "https://www.facebook.com",
+      "enabled": true,
+      "showInFooter": true,
+      "showInContact": false
+    },
+    {
+      "id": "social-instagram",
+      "platform": "instagram",
+      "label": "Instagram",
+      "url": "https://www.instagram.com",
+      "enabled": true,
+      "showInFooter": true,
+      "showInContact": false
+    },
+    {
+      "id": "social-youtube",
+      "platform": "youtube",
+      "label": "YouTube",
+      "url": "https://www.youtube.com",
+      "enabled": true,
+      "showInFooter": true,
+      "showInContact": false
+    }
+  ],
   "page_sections_home": [
     {
       "id": "hero",
-      "label": "Hero Master Section",
+      "label": "Hero Banner",
       "enabled": true,
       "title": "ADDING VALUE THROUGH PROFESSIONAL ENGINEERING",
       "subtitle": "A comprehensive engineering consulting firm delivering design, project management, and commercial management services across the Middle East.",
@@ -36,15 +93,15 @@
     },
     {
       "id": "expertise",
-      "label": "Core Services & Disciplines",
+      "label": "Comprehensive Engineering Capabilities",
       "enabled": true,
       "title": "COMPREHENSIVE ENGINEERING CAPABILITIES",
-      "subtitle": "From pre-design feasibility and FIDIC tender bills to on-site project governance and final dispute mitigation.",
+      "subtitle": "From pre-design feasibility and FIDIC tender bills to on-site project governance, TPI services, and mechanical trading.",
       "badgeText": "DISCIPLINE COVERAGE"
     },
     {
       "id": "metrics",
-      "label": "Performance Metrics & Impact Band",
+      "label": "Performance Metrics",
       "enabled": true,
       "title": "MEASURABLE TRACK RECORD IN GCC INFRASTRUCTURE",
       "subtitle": "Over 27 years of chartered commercial governance and structural engineering excellence.",
@@ -52,7 +109,7 @@
     },
     {
       "id": "clients",
-      "label": "Institutional Clients & Partners",
+      "label": "Institutional Clients",
       "enabled": true,
       "title": "TRUSTED BY MINISTRIES & LEADING OPERATORS",
       "subtitle": "Earning and establishing the trust of regional government authorities and blue-chip developers.",
@@ -60,7 +117,7 @@
     },
     {
       "id": "map",
-      "label": "GCC Regional Presence Map",
+      "label": "Regional Footprint Across the Arabian Gulf",
       "enabled": true,
       "title": "REGIONAL FOOTPRINT ACROSS THE ARABIAN GULF",
       "subtitle": "Strategic operations spanning UAE, Kuwait, Qatar, Bahrain, and the Kingdom of Saudi Arabia.",
@@ -68,7 +125,7 @@
     },
     {
       "id": "portfolio",
-      "label": "Delivered Projects Showcase",
+      "label": "Delivered Projects",
       "enabled": true,
       "title": "SIGNATURE ASSIGNMENTS & COMMERCIAL LANDMARKS",
       "subtitle": "Representative track record across high-rise residential, aerospace infrastructure, and marine developments.",
@@ -76,7 +133,7 @@
     },
     {
       "id": "iso",
-      "label": "ISO & Accreditations Trust Strip",
+      "label": "ISO & Accreditations",
       "enabled": true,
       "title": "ACCREDITED QUALITY MANAGEMENT SYSTEMS",
       "subtitle": "Strict adherence to ISO 9001:2015, RICS, and AACEI international standards.",
@@ -84,7 +141,7 @@
     },
     {
       "id": "cta",
-      "label": "Direct Consultation CTA Banner",
+      "label": "Request RFQ Proposal Banner",
       "enabled": true,
       "title": "COMMISSION AN INDEPENDENT COMMERCIAL AUDIT",
       "subtitle": "Connect directly with chartered quantity surveyors and principal structural consultants in our Sharjah HQ.",
@@ -94,7 +151,7 @@
     },
     {
       "id": "faqs",
-      "label": "Homepage FAQ Accordion",
+      "label": "Frequently Asked Technical Questions",
       "enabled": true,
       "title": "FREQUENTLY ASKED TECHNICAL QUESTIONS",
       "subtitle": "Everything you need to know about our engagement terms, FIDIC contracts, and rate matrices.",
@@ -102,7 +159,7 @@
     },
     {
       "id": "contact",
-      "label": "Office Inquiries Strip",
+      "label": "Contact & Offices",
       "enabled": true,
       "title": "SHARJAH AIRPORT INTERNATIONAL FREE ZONE HQ",
       "subtitle": "Sharjah: +971 6 557 3924 • India: +91 89714 82255 • WhatsApp: +91 8105233700 • Email: info@tcconsultancy.in",
@@ -260,6 +317,123 @@
             "Monthly interim valuations",
             "Contractor variation assessments",
             "Final account negotiation & closeout"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "structural-mep",
+      "slug": "structural-mep",
+      "title": "Structural & MEP",
+      "shortDesc": "Detailed structural drawings, power distribution, life-safety, HVAC, and statutory approval.",
+      "iconName": "Zap",
+      "stages": [
+        {
+          "title": "Stage 1: Structural Engineering & Seismic Analysis",
+          "description": "Comprehensive structural modeling, foundation engineering, and reinforcement detailing built to international and UAE municipal codes.",
+          "points": [
+            "3D finite-element structural analysis for wind, gravity, and seismic loading",
+            "Geotechnical coordination, piling layouts, and deep substructure design",
+            "Reinforced concrete and structural steel fabrication drawings & BBS review",
+            "Authority structural calculation dossiers and peer review compliance"
+          ]
+        },
+        {
+          "title": "Stage 2: Mechanical, HVAC & Plumbing Systems",
+          "description": "Energy-efficient building services engineered for GCC climatic loads and lifecycle maintainability.",
+          "points": [
+            "Thermal cooling load calculations, chilled water plants, and district cooling integration",
+            "Domestic water supply, drainage, stormwater, and pumping station engineering",
+            "Fire-fighting, sprinkler hydraulics, and smoke extraction design",
+            "BIM-coordinated MEP routing eliminating structural and ceiling clashes"
+          ]
+        },
+        {
+          "title": "Stage 3: Electrical Power, ELV & Statutory Approvals",
+          "description": "Reliable power distribution, life-safety instrumentation, and full utility authority endorsements.",
+          "points": [
+            "HV/LV load schedules, transformer & substation sizing, and backup power design",
+            "Lighting, earthing, lightning protection, BMS, and ELV security networks",
+            "End-to-end NOC submissions with DEWA, SEWA, ADDC, Etisalat, and Civil Defence",
+            "Site technical reviews during MEP installation, testing, and commissioning"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tpi-services",
+      "slug": "tpi-services",
+      "title": "Sustainability & TPI Services",
+      "shortDesc": "Your reliable partner for Third Party Inspection services for Mechanical, Civil & MEP.",
+      "iconName": "ShieldCheck",
+      "stages": [
+        {
+          "title": "Stage 1: Mechanical Third Party Inspection (TPI)",
+          "description": "Independent vendor surveillance, factory acceptance testing, and statutory code compliance for critical mechanical assets.",
+          "points": [
+            "Factory Acceptance Testing (FAT) witnessing for pumps, chillers, vessels, and valves",
+            "Welding procedure qualification (WPS/PQR), NDT review, and hydrostatic test witnessing",
+            "Compliance verification against ASME, API, ASTM, ISO, and project specifications",
+            "Pre-shipment inspection, material traceability audits, and Inspection Release Notes (IRN)"
+          ]
+        },
+        {
+          "title": "Stage 2: Civil & Structural Third Party Inspection",
+          "description": "Impartial on-site and laboratory verification ensuring structural integrity, workmanship quality, and material compliance.",
+          "points": [
+            "Independent audits of piling, foundations, rebar placement, and concrete batching plants",
+            "Witnessing of cube crushing, steel tensile testing, soil compaction, and waterproofing tests",
+            "Structural steel fabrication shop inspection, coating thickness, and bolt-torque verification",
+            "Non-Conformance Report (NCR) tracking, root-cause validation, and closeout sign-off"
+          ]
+        },
+        {
+          "title": "Stage 3: MEP Inspection, Testing & Commissioning Audits",
+          "description": "End-to-end independent verification of electrical, HVAC, plumbing, and fire-safety installations prior to handover.",
+          "points": [
+            "Witnessing of HV/LV switchgear, transformer, busbar, and standby generator testing",
+            "HVAC Testing, Adjusting & Balancing (TAB), duct leakage, and chilled-water flushing checks",
+            "Fire alarm, firefighting, and life-safety readiness audits for Civil Defence compliance",
+            "Comprehensive Third Party Inspection certificates and sustainability/energy audit dossiers"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mechanical-trading",
+      "slug": "mechanical-equipments-spares",
+      "title": "Trading of Mechanical Equipments & Spares",
+      "shortDesc": "Trusted sourcing and supply of certified industrial mechanical equipment, rotating machinery, valves, HVAC assemblies, and genuine OEM spare parts across the GCC.",
+      "iconName": "Wrench",
+      "stages": [
+        {
+          "title": "Stage 1: Technical Sourcing & OEM Specification Alignment",
+          "description": "Engineering-led procurement matching plant datasheets with certified global manufacturers and approved vendor lists.",
+          "points": [
+            "Technical datasheet validation and material-grade verification by mechanical engineers",
+            "Direct sourcing from approved European, US, Japanese, and regional OEM manufacturers",
+            "Cross-referencing legacy or discontinued part numbers to certified OEM equivalents",
+            "Transparent technical-commercial proposals with guaranteed lead-time schedules"
+          ]
+        },
+        {
+          "title": "Stage 2: Industrial Mechanical Equipments & Critical Spares Supply",
+          "description": "Comprehensive supply portfolio supporting oil & gas, utilities, district cooling, marine, and commercial infrastructure.",
+          "points": [
+            "Centrifugal & positive-displacement pumps, industrial compressors, and blowers",
+            "Process valves (gate, globe, ball, butterfly, PRV), pneumatic & electric actuators",
+            "HVAC chillers, AHU/FCU assemblies, heat exchangers, cooling towers, and motors",
+            "Genuine OEM spare parts: mechanical seals, bearings, impellers, gaskets, belts, and filters"
+          ]
+        },
+        {
+          "title": "Stage 3: Quality Documentation, Logistics & After-Sales Support",
+          "description": "End-to-end delivery control with full material traceability, inspection certification, and reliable spare-parts continuity.",
+          "points": [
+            "Complete documentation dossiers: Mill Test Certificates (EN 10204 3.1), COO, and test reports",
+            "Pre-shipment quality checks, export-grade packaging, and UAE/GCC customs clearance",
+            "Scheduled delivery tracking directly to project sites, warehouses, and free-zone facilities",
+            "Manufacturer warranty coordination and recurring preventive-maintenance spares stocking"
           ]
         }
       ]

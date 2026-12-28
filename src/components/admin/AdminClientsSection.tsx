@@ -16,6 +16,8 @@ import {
   X,
   RotateCcw,
   Building2,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 const SECTORS = [
@@ -93,6 +95,22 @@ export const AdminClientsSection: React.FC = () => {
     setClients((prev) => prev.filter((c) => c.id !== client.id));
     setHasChanges(true);
     showToast(`Removed "${client.name}". Click Save & Publish to update the live site.`, 'info');
+  };
+
+  const handleToggleEnabled = async (client: ClientPartner) => {
+    const nextEnabled = client.enabled === false;
+    const updated = clients.map((c) => (c.id === client.id ? { ...c, enabled: nextEnabled } : c));
+    setClients(updated);
+    const ok = await saveClientsContent(updated);
+    if (ok) {
+      setHasChanges(false);
+    } else {
+      setHasChanges(true);
+    }
+    showToast(
+      `"${client.name}" is now ${nextEnabled ? 'visible' : 'hidden'} on the live website.`,
+      'info'
+    );
   };
 
   const handleApplyEdit = (e: React.FormEvent) => {
@@ -288,64 +306,82 @@ export const AdminClientsSection: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((client) => (
-            <div
-              key={client.id}
-              className="group bg-white rounded-2xl border border-slate-200 hover:border-slate-300 p-4 transition flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-3">
-                {/* Live Logo Preview Box */}
-                <div className="h-16 px-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3">
-                  <ClientLogoMark
-                    key={client.logoUrl || client.logoPlaceholder}
-                    client={client}
-                    variant="card"
-                  />
-                  <span className="text-[11px] font-medium text-slate-500 shrink-0">
-                    {client.logoUrl ? 'Custom logo' : 'Auto emblem'}
-                  </span>
+          {filtered.map((client) => {
+            const isEnabled = client.enabled !== false;
+            return (
+              <div
+                key={client.id}
+                className={`group bg-white rounded-2xl border p-4 transition flex flex-col justify-between gap-4 ${
+                  isEnabled ? 'border-slate-200 hover:border-slate-300' : 'border-slate-200/80 opacity-65'
+                }`}
+              >
+                <div className="space-y-3">
+                  {/* Live Logo Preview Box */}
+                  <div className="h-16 px-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3">
+                    <ClientLogoMark
+                      key={client.logoUrl || client.logoPlaceholder}
+                      client={client}
+                      variant="card"
+                    />
+                    <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                      {!isEnabled ? 'Hidden' : client.logoUrl ? 'Custom logo' : 'Auto emblem'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0B1F3A] leading-snug">
+                      {client.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {client.sector}
+                    </p>
+                  </div>
                 </div>
 
-                <div>
-                  <h3 className="text-sm font-bold text-[#0B1F3A] leading-snug">
-                    {client.name}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {client.sector}
-                  </p>
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="text-xs text-slate-500 flex items-center gap-2">
+                    <span>{client.country}</span>
+                    <span className="text-slate-300">•</span>
+                    <span className="font-semibold text-[#0B1F3A] tabular-nums">
+                      {client.projectsCount} {client.projectsCount === 1 ? 'project' : 'projects'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleEnabled(client)}
+                      className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        isEnabled
+                          ? 'text-emerald-700 hover:bg-emerald-50'
+                          : 'text-slate-500 hover:bg-slate-100'
+                      }`}
+                      title={isEnabled ? 'Hide from website' : 'Show on website'}
+                    >
+                      {isEnabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      <span>{isEnabled ? 'On' : 'Off'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEdit(client)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#0B1F3A] hover:bg-slate-100 transition cursor-pointer"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(client)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                      title="Remove client"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
-
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                <div className="text-xs text-slate-500 flex items-center gap-2">
-                  <span>{client.country}</span>
-                  <span className="text-slate-300">•</span>
-                  <span className="font-semibold text-[#0B1F3A] tabular-nums">
-                    {client.projectsCount} {client.projectsCount === 1 ? 'project' : 'projects'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEdit(client)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#0B1F3A] hover:bg-slate-100 transition cursor-pointer"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                    <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(client)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
-                    title="Remove client"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

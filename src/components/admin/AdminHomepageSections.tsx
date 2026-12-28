@@ -17,44 +17,44 @@ import {
 
 const FRIENDLY_SECTION_NAMES: Record<string, { name: string; help: string }> = {
   hero: {
-    name: 'Top Hero Banner',
-    help: 'The large welcome banner visitors see first when opening your website.',
+    name: 'Hero Banner & Slides',
+    help: 'Top hero slideshow including the Sharjah Excellence Award banner and primary call-to-action.',
   },
   expertise: {
-    name: 'Services Overview Grid',
-    help: 'The 6 engineering disciplines shown right below the hero banner.',
+    name: 'Comprehensive Engineering Capabilities',
+    help: 'The 6 engineering service cards shown directly below the Hero Banner.',
   },
   metrics: {
-    name: 'Key Numbers & Track Record',
-    help: 'The dark navy band highlighting years of experience and project value.',
+    name: 'Measurable Track Record (Metrics)',
+    help: 'The dark navy band highlighting years of experience, projects delivered, and AED value.',
   },
   clients: {
-    name: 'Client Logos Wall',
-    help: 'Government authorities, ministries, and developers you work with.',
+    name: 'Trusted by Ministries & Operators (Clients)',
+    help: 'Government authorities, ministries, and institutional client logos displayed on Home.',
   },
   map: {
-    name: 'GCC Regional Project Map',
-    help: 'Interactive map pinning your projects across UAE, Kuwait, Qatar, and Bahrain.',
+    name: 'Regional Footprint Across the Arabian Gulf',
+    help: 'Interactive Arabian Gulf map with location pin indicators across UAE, Kuwait, Qatar, and Bahrain.',
   },
   portfolio: {
-    name: 'Featured Projects Showcase',
-    help: 'Your top 4 highlighted projects with photography and AED values.',
+    name: 'Signature Assignments & Landmarks (Projects)',
+    help: 'Your highlighted featured projects with photography and AED values.',
   },
   iso: {
-    name: 'Quality Standards & ISO Strip',
-    help: 'Displays your ISO 9001:2015, RICS, FIDIC, and AACEI accreditations.',
+    name: 'Accredited Quality Management Systems (ISO)',
+    help: 'Displays your ISO 9001:2015, RICS, FIDIC, and AACEI governance standards.',
   },
   cta: {
-    name: 'Consultation Call-to-Action',
-    help: 'Direct banner inviting visitors to request a fee proposal or call Sharjah HQ.',
+    name: 'Request Technical Proposal Banner (CTA)',
+    help: 'Direct banner inviting visitors to submit an RFQ or call Sharjah HQ.',
   },
   faqs: {
-    name: 'Frequently Asked Questions',
-    help: 'Expandable common questions about FIDIC contracts, fees, and approvals.',
+    name: 'Frequently Asked Technical Questions (FAQs)',
+    help: 'Expandable technical questions about FIDIC contracts, fees, and approvals.',
   },
   contact: {
-    name: 'Contact & Office Strip',
-    help: 'Shows your Sharjah HQ, India office, WhatsApp, and direct inquiry form.',
+    name: 'Sharjah HQ & Contact Section',
+    help: 'Shows your Sharjah HQ, India office, WhatsApp desk, social channels, and direct inquiry form.',
   },
 };
 

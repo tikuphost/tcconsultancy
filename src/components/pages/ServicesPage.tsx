@@ -6,6 +6,9 @@ import {
   Compass,
   Calculator,
   ShoppingBag,
+  Zap,
+  ShieldCheck,
+  Wrench,
   CheckCircle2,
   ArrowRight,
 } from 'lucide-react';
@@ -15,16 +18,20 @@ const iconMap: Record<string, React.ReactNode> = {
   Compass: <Compass className="w-5 h-5" />,
   Calculator: <Calculator className="w-5 h-5" />,
   ShoppingBag: <ShoppingBag className="w-5 h-5" />,
+  Zap: <Zap className="w-5 h-5" />,
+  ShieldCheck: <ShieldCheck className="w-5 h-5" />,
+  Wrench: <Wrench className="w-5 h-5" />,
 };
 
 export const ServicesPage: React.FC = () => {
   const { selectedServiceSlug, setSelectedServiceSlug, setIsQuoteModalOpen, servicesContent } =
     useApp();
 
-  const serviceList =
+  const serviceList = (
     Array.isArray(servicesContent) && servicesContent.length > 0
       ? servicesContent
-      : SERVICE_PILLARS;
+      : SERVICE_PILLARS
+  ).filter((s) => s.enabled !== false);
 
   const [activeId, setActiveId] = useState<string>(serviceList[0]?.id || 'design');
 

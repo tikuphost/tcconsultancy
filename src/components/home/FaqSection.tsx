@@ -12,7 +12,9 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ sectionConfig }) => {
   const [openId, setOpenId] = useState<string | null>(faqsContent?.[0]?.id || 'faq-1');
   const [activeCategory, setActiveCategory] = useState<string>('all');
 
-  const faqs = Array.isArray(faqsContent) && faqsContent.length > 0 ? faqsContent : [];
+  const faqs = (
+    Array.isArray(faqsContent) && faqsContent.length > 0 ? faqsContent : []
+  ).filter((f) => f.enabled !== false);
 
   const categories = [
     { id: 'all', label: 'All Topics' },

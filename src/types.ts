@@ -21,6 +21,7 @@ export interface ProjectItem {
   image: string;
   isFeatured?: boolean;
   featured?: boolean;
+  enabled?: boolean;
   coordinates?: { x: number; y: number; label: string } | [number, number] | any;
   year?: string;
   description?: string;
@@ -32,6 +33,7 @@ export interface ServiceDetail {
   title: string;
   shortDesc: string;
   iconName: string;
+  enabled?: boolean;
   stages: {
     title: string;
     description: string;
@@ -207,6 +209,7 @@ export interface ClientPartner {
   websiteUrl?: string;
   projectsCount: number;
   country: string;
+  enabled?: boolean;
 }
 
 export interface SystemTelemetry {
@@ -271,6 +274,7 @@ export interface TeamMember {
   credentials: string;
   bio: string;
   image: string;
+  enabled?: boolean;
 }
 
 export interface FaqItem {
@@ -280,5 +284,26 @@ export interface FaqItem {
   question: string;
   answer: string;
   points?: string[];
+  enabled?: boolean;
 }
 
+export type SocialPlatform =
+  | 'linkedin'
+  | 'whatsapp'
+  | 'twitter'
+  | 'facebook'
+  | 'instagram'
+  | 'youtube'
+  | 'website';
+
+export interface SocialLinkItem {
+  id: string;
+  platform: SocialPlatform;
+  label: string;
+  url: string;
+  enabled: boolean;
+  showInFooter: boolean;
+  showInContact: boolean;
+  showFloating?: boolean;
+  order?: number;
+}

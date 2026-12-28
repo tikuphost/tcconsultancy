@@ -16,7 +16,9 @@ import {
   Layers,
   ChevronDown,
   ChevronRight,
-  Sparkles
+  Sparkles,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 export const AdminServicesSection: React.FC = () => {
@@ -41,6 +43,21 @@ export const AdminServicesSection: React.FC = () => {
   const handleUpdateCurrentService = (field: keyof ServiceDetail, val: any) => {
     setServices((prev) =>
       prev.map((s) => (s.id === activeServiceId ? { ...s, [field]: val } : s))
+    );
+  };
+
+  const handleToggleServiceEnabled = async (id: string) => {
+    const target = services.find((s) => s.id === id);
+    if (!target) return;
+    const nextEnabled = target.enabled === false;
+    const updated = services.map((s) => (s.id === id ? { ...s, enabled: nextEnabled } : s));
+    setServices(updated);
+    const ok = await saveServicesContent(updated);
+    showToast(
+      ok
+        ? `"${target.title}" is now ${nextEnabled ? 'enabled' : 'disabled'} on the live website.`
+        : `Updated "${target.title}" visibility.`,
+      'info'
     );
   };
 
@@ -125,6 +142,7 @@ export const AdminServicesSection: React.FC = () => {
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
           {services.map((s) => {
             const isSelected = s.id === activeServiceId;
+            const isEnabled = s.enabled !== false;
             return (
               <button
                 key={s.id}
@@ -136,13 +154,22 @@ export const AdminServicesSection: React.FC = () => {
                   isSelected
                     ? 'bg-[#0B1F3A] text-white shadow-sm'
                     : 'bg-slate-50 hover:bg-slate-100 text-[#5A6678] hover:text-[#0B1F3A]'
-                }`}
+                } ${!isEnabled ? 'opacity-60' : ''}`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-1">
                   <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
                     isSelected ? 'bg-white/10 text-[#F5A623]' : 'bg-slate-200 text-slate-700'
                   }`}>
                     {(s.stages || []).length} Stages
+                  </span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                    isEnabled
+                      ? isSelected
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-emerald-50 text-emerald-700'
+                      : 'bg-slate-200 text-slate-500'
+                  }`}>
+                    {isEnabled ? 'On' : 'Off'}
                   </span>
                 </div>
                 <span className="text-xs font-extrabold truncate">{s.title}</span>
@@ -165,6 +192,28 @@ export const AdminServicesSection: React.FC = () => {
                 {currentService.title}
               </h2>
             </div>
+
+            <button
+              type="button"
+              onClick={() => handleToggleServiceEnabled(currentService.id)}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                currentService.enabled !== false
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                  : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {currentService.enabled !== false ? (
+                <>
+                  <Eye className="w-4 h-4" />
+                  <span>Enabled on Website</span>
+                </>
+              ) : (
+                <>
+                  <EyeOff className="w-4 h-4" />
+                  <span>Hidden from Website</span>
+                </>
+              )}
+            </button>
           </div>
 
           {/* Core Info */}
