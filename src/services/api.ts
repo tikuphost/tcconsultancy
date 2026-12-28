@@ -22,6 +22,9 @@ export function getAdminSessionToken(): string | null {
  * Generic fetch wrapper with graceful error handling and fast timeout
  */
 async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T | null> {
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io')) {
+    return null;
+  }
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 3500);
@@ -179,17 +182,59 @@ export const contentApi = {
   },
 
   async sendChatMessage(payload: {
-    sessionId: string;
+    sessionId?: string;
     sender: 'customer' | 'staff' | 'system' | 'agent';
     senderName: string;
     message: string;
     customerName?: string;
     customerEmail?: string;
     customerCompany?: string;
+    customerCountry?: string;
+    customerToken?: string;
+  }): Promise<{
+    success: boolean;
+    sessionId?: string;
+    messageId?: string;
+    customerToken?: string;
+    timestamp?: string;
+    error?: string;
+  }> {
+    const res = await fetchApi<{
+      success: boolean;
+      sessionId?: string;
+      messageId?: string;
+      customerToken?: string;
+      timestamp?: string;
+      error?: string;
+    }>('content.php?type=chat_sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (res && res.success) {
+      return res;
+    }
+    return { success: false, error: res?.error || 'Unable to deliver message.' };
+  },
+
+  async updateChatSession(payload: {
+    sessionId: string;
+    status?: string;
+    priority?: string;
+    tags?: string[];
+    adminNotes?: string;
+    assignedAgent?: string;
+    markRead?: boolean;
   }): Promise<boolean> {
     const res = await fetchApi<{ success: boolean }>('content.php?type=chat_sessions', {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ action: 'update_session', ...payload })
+    });
+    return !!(res && res.success);
+  },
+
+  async deleteChatSession(id: string): Promise<boolean> {
+    const res = await fetchApi<{ success: boolean }>(`content.php?type=chat_sessions&id=${encodeURIComponent(id)}`, {
+      method: 'DELETE'
     });
     return !!(res && res.success);
   },
@@ -217,9 +262,16 @@ export const contentApi = {
     return { success: false, error: res?.error || 'Verification code is invalid or has expired.' };
   },
 
-  async getCustomerChatMessages(sessionId: string, token: string): Promise<ChatMessage[] | null> {
-    const res = await fetchApi<{ success: boolean; messages: ChatMessage[] }>(`content.php?type=customer_chat_messages&sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(token)}`);
-    return res && res.success && Array.isArray(res.messages) ? res.messages : null;
+  async getCustomerChatMessages(
+    sessionId: string,
+    token: string
+  ): Promise<{ messages: ChatMessage[]; session?: Partial<ChatSession> } | null> {
+    const res = await fetchApi<{ success: boolean; messages: ChatMessage[]; session?: Partial<ChatSession> }>(
+      `content.php?type=customer_chat_messages&sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(token)}`
+    );
+    return res && res.success && Array.isArray(res.messages)
+      ? { messages: res.messages, session: res.session }
+      : null;
   },
 
   // Branding & Identity (Dynamic Logo & Favicon)

@@ -1,11 +1,74 @@
 import { ProjectItem, BlogPost } from '../types';
 
+const KNOWN_APP_ROUTES = new Set([
+  'home',
+  'about',
+  'services',
+  'projects',
+  'clients',
+  'careers',
+  'blog',
+  'contact',
+  'tcdashboard',
+  'tc-sec-gateway-8x2',
+  'admin',
+]);
+
 /**
- * Resolves public asset paths cleanly on both root domains (localhost, Hostinger)
+ * Returns the normalized base path (e.g. '' on root domains or '/repo-name' on GitHub Pages).
+ */
+export function getRuntimeBasePath(): string {
+  const envBase = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL;
+  if (envBase && envBase !== '/' && envBase !== './' && envBase !== '.') {
+    return '/' + envBase.replace(/^\/+|\/+$/g, '');
+  }
+  // Fallback detection if hosted under https://<user>.github.io/<repo-name>/
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io')) {
+    const segments = window.location.pathname.split('/').filter(Boolean);
+    if (segments.length > 0 && !KNOWN_APP_ROUTES.has(segments[0].toLowerCase())) {
+      return `/${segments[0]}`;
+    }
+  }
+  return '';
+}
+
+/**
+ * Strips the deployment base path (e.g. '/repo-name') from window.location.pathname
+ * so SPA route matching works identically on root domains and GitHub Pages subpaths.
+ */
+export function stripBasePath(pathname: string): string {
+  const cleanPath = pathname || '/';
+  const base = getRuntimeBasePath();
+  let stripped = cleanPath;
+  if (base) {
+    const lowerPath = cleanPath.toLowerCase();
+    const lowerBase = base.toLowerCase();
+    if (lowerPath === lowerBase || lowerPath.startsWith(`${lowerBase}/`)) {
+      stripped = cleanPath.slice(base.length) || '/';
+    }
+  }
+  return stripped.replace(/^\/+|\/+$/g, '').toLowerCase();
+}
+
+/**
+ * Remaps gitignored AI Studio attachment paths to permanent git-tracked /images/ assets.
+ */
+function upgradeLegacyAssetPath(url: string): string {
+  if (url.includes('Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png')) {
+    return '/images/tc-consultancy-logo.png';
+  }
+  if (url.includes('Sharjah_Excellence_Award_Ceremony_0ef6b8ad.png')) {
+    return '/images/sharjah-excellence-award.png';
+  }
+  return url;
+}
+
+/**
+ * Resolves public asset and navigation paths cleanly on both root domains (localhost, Hostinger)
  * and GitHub Pages subpath deployments (e.g. https://user.github.io/repo-name/).
  */
 export function withBasePath(rawUrl?: string): string {
-  const url = (rawUrl || '').trim();
+  const url = upgradeLegacyAssetPath((rawUrl || '').trim());
   if (!url) return '';
   if (
     url.startsWith('http://') ||
@@ -16,15 +79,14 @@ export function withBasePath(rawUrl?: string): string {
   ) {
     return url;
   }
-  const envBase = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL;
-  const base = (envBase || '/').replace(/\/+$/, '');
-  if (!base || base === '/') {
-    return url.startsWith('/') ? url : `/${url}`;
-  }
-  if (url.startsWith(`${base}/`)) {
-    return url;
-  }
+  const base = getRuntimeBasePath();
   const normalized = url.startsWith('/') ? url : `/${url}`;
+  if (!base) {
+    return normalized;
+  }
+  if (normalized === base || normalized.startsWith(`${base}/`)) {
+    return normalized;
+  }
   return `${base}${normalized}`;
 }
 
@@ -45,11 +107,11 @@ export function sanitizeExternalUrl(rawUrl?: string): string {
   return '';
 }
 
-export const DEFAULT_BRAND_LOGO_PATH = '/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png';
+export const DEFAULT_BRAND_LOGO_PATH = '/images/tc-consultancy-logo.png';
 
 export const LOCAL_MEDIA = {
   brandLogo: withBasePath(DEFAULT_BRAND_LOGO_PATH),
-  heroSharjahAward: withBasePath('/assets/aistudio/Sharjah_Excellence_Award_Ceremony_0ef6b8ad.png'),
+  heroSharjahAward: withBasePath('/images/sharjah-excellence-award.png'),
   arabianGulfMap: withBasePath('/images/arabian-gulf-map.png'),
   heroDubai: withBasePath('/images/hero-dubai-skyline.jpg'),
   heroCleanEnergy: withBasePath('/images/hero-clean-energy.jpg'),

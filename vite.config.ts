@@ -75,7 +75,10 @@ function aistudioMediaPlugin(): Plugin {
 // LINT.ThenChange(//depot/google3/java/com/google/alkali/boq/makersuite/applet_dev_service/templates/initializers/react_theme/vite.config.ts:aistudio_media_plugin)
 
 const getBase = () => {
-  if (process.env.VITE_BASE_PATH) return process.env.VITE_BASE_PATH;
+  if (process.env.VITE_BASE_PATH) {
+    const cleaned = process.env.VITE_BASE_PATH.replace(/^\/+|\/+$/g, '');
+    return cleaned ? `/${cleaned}/` : '/';
+  }
   if (process.env.GITHUB_REPOSITORY) {
     const parts = process.env.GITHUB_REPOSITORY.split('/');
     const repo = parts[1];

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { withBasePath } from '../../utils/mediaAssets';
 import {
   Sliders,
   Building2,
@@ -107,7 +108,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewProps> = ({ onNavigateT
             type="button"
             onClick={() => {
               sessionStorage.removeItem('tc_preview_active');
-              window.history.pushState({}, '', '/');
+              window.history.pushState({}, '', withBasePath('/'));
               setIsAdminMode(false);
             }}
             className="inline-flex items-center gap-2 border border-slate-200 hover:border-[#0B1F3A] text-[#0B1F3A] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors cursor-pointer"

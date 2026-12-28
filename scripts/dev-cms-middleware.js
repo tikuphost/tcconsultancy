@@ -25,7 +25,15 @@ const ALLOWED_IMAGE_MIMES = new Set([
 // Server-side in-memory session registry (cleared on logout / server restart)
 const activeSessions = new Map();
 
-const OFFICIAL_LOGO = '/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png';
+// Server-side HMAC secret for customer chat session tokens (never exposed to client)
+const CHAT_TOKEN_SECRET = process.env.CHAT_TOKEN_SECRET || crypto.randomBytes(32).toString('hex');
+const chatRecoveryTokens = new Map();
+
+function signChatToken(sessionId) {
+  return crypto.createHmac('sha256', CHAT_TOKEN_SECRET).update(String(sessionId)).digest('hex');
+}
+
+const OFFICIAL_LOGO = '/images/tc-consultancy-logo.png';
 
 const DEFAULT_SOCIAL_LINKS = [
   {
@@ -1409,52 +1417,275 @@ export function devCmsMiddleware(req, res, next) {
       }
     }
 
-    // Chat Sessions (Admin read requires auth; customer message POST is public)
+    // Chat Sessions (Two-Way Live Sync: Website <-> Dashboard)
     if (type === 'chat_sessions') {
+      if (!Array.isArray(store.chat_sessions)) store.chat_sessions = [];
+
       if (method === 'GET') {
         if (!requireAdmin()) return;
-        return sendJson(200, { success: true, data: store.chat_sessions || [] });
+        const sorted = [...store.chat_sessions].sort((a, b) => {
+          const tA = new Date(a.updatedAt || a.createdAt || 0).getTime();
+          const tB = new Date(b.updatedAt || b.createdAt || 0).getTime();
+          return tB - tA;
+        });
+        return sendJson(200, { success: true, data: sorted });
       }
-      if (method === 'POST') {
+
+      if (method === 'POST' || method === 'PUT') {
         return getBody().then((body) => {
-          if (!Array.isArray(store.chat_sessions)) store.chat_sessions = [];
-          const sessionId = body.sessionId || 'session-' + Date.now();
+          const action = body.action || 'send_message';
+
+          // Admin session metadata update (status, priority, tags, notes, agent, markRead)
+          if (action === 'update_session' || method === 'PUT') {
+            if (!requireAdmin()) return;
+            const sessionId = String(body.sessionId || body.id || '').trim();
+            const session = store.chat_sessions.find((s) => s.id === sessionId);
+            if (!session) {
+              return sendJson(404, { success: false, error: 'Chat session not found' });
+            }
+            const allowedStatus = ['open', 'active', 'waiting_agent', 'pending', 'resolved', 'closed'];
+            const allowedPriority = ['low', 'normal', 'high', 'urgent'];
+            if (body.status && allowedStatus.includes(body.status)) {
+              session.status = body.status;
+            }
+            if (body.priority && allowedPriority.includes(body.priority)) {
+              session.priority = body.priority;
+            }
+            if (Array.isArray(body.tags)) {
+              session.tags = [...new Set(body.tags.map((t) => String(t).trim()).filter(Boolean))];
+            }
+            if (body.adminNotes !== undefined || body.staffNotes !== undefined) {
+              const notes = String(body.adminNotes ?? body.staffNotes ?? '');
+              session.adminNotes = notes;
+              session.staffNotes = notes;
+            }
+            if (body.assignedAgent !== undefined) {
+              session.assignedAgent = String(body.assignedAgent || 'Unassigned').trim();
+            }
+            if (body.markRead) {
+              session.unreadAdminCount = 0;
+              session.unreadStaffCount = 0;
+              if (Array.isArray(session.messages)) {
+                session.messages = session.messages.map((m) =>
+                  m.sender === 'customer' ? { ...m, read: true } : m
+                );
+              }
+            }
+            session.updatedAt = new Date().toISOString();
+            writeStore(store);
+            return sendJson(200, { success: true, sessionId, message: 'Session updated' });
+          }
+
+          const rawSender = String(body.sender || 'customer').toLowerCase().trim();
+          const isCustomer = rawSender === 'customer';
+          const sender = isCustomer ? 'customer' : (rawSender === 'system' ? 'system' : 'agent');
+
+          // Enforce admin authentication for staff/agent/system replies
+          if (!isCustomer && !requireAdmin()) return;
+
+          const text = String(body.message || '').trim().slice(0, 4000);
+          if (!text) {
+            return sendJson(400, { success: false, error: 'Message is empty' });
+          }
+
+          const sessionId = String(body.sessionId || `session-${Date.now()}-${crypto.randomInt(100, 999)}`).trim();
+          const nowIso = new Date().toISOString();
+          const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           let session = store.chat_sessions.find((s) => s.id === sessionId);
+          const isNewSession = !session;
+
+          const senderName = String(
+            body.senderName ||
+              (isCustomer
+                ? (body.customerName || session?.customerName || 'Visitor')
+                : (currentUser?.name || 'TC Staff'))
+          ).trim();
+
           const msg = {
-            id: 'msg-' + Date.now(),
+            id: `msg-${Date.now()}-${crypto.randomInt(100, 999)}`,
             sessionId,
-            sender: body.sender || 'customer',
-            senderName: body.senderName || 'Visitor',
-            message: String(body.message || ''),
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            read: body.sender !== 'customer',
+            sender,
+            senderName,
+            message: text,
+            timestamp: nowLabel,
+            read: !isCustomer,
           };
-          if (!session) {
+
+          if (isNewSession) {
+            if (!isCustomer) {
+              return sendJson(404, { success: false, error: 'Chat session not found' });
+            }
+            const botMsg = {
+              id: `sys-${Date.now() + 1}-${crypto.randomInt(100, 999)}`,
+              sessionId,
+              sender: 'system',
+              senderName: 'TC Engineering Desk',
+              message: 'Thank you for contacting TC Consultancy FZC. Your inquiry has been routed to our Sharjah engineering desk — a consultant will reply here shortly.',
+              timestamp: nowLabel,
+              read: true,
+            };
             session = {
               id: sessionId,
-              customerName: body.customerName || 'Visitor Lead',
-              customerEmail: body.customerEmail || '',
-              customerCompany: body.customerCompany || '',
-              customerCountry: body.customerCountry || 'UAE',
+              contactIdentifier: String(body.customerEmail || 'guest@tcconsultancy.in').trim(),
+              customerName: String(body.customerName || 'Visitor Lead').trim(),
+              customerEmail: String(body.customerEmail || 'guest@tcconsultancy.in').trim(),
+              customerCompany: String(body.customerCompany || 'Direct Client').trim(),
+              customerCountry: String(body.customerCountry || 'UAE').trim(),
               status: 'waiting_agent',
               priority: 'normal',
               tags: ['New Lead'],
-              lastMessageText: msg.message,
-              lastMessageTime: 'Just now',
+              adminNotes: '',
+              staffNotes: '',
+              assignedAgent: 'Unassigned',
+              lastMessageText: text,
+              lastMessageTime: nowLabel,
               unreadAdminCount: 1,
+              unreadStaffCount: 1,
               unreadCustomerCount: 0,
-              messages: [msg],
+              createdAt: nowIso,
+              updatedAt: nowIso,
+              messages: [msg, botMsg],
             };
             store.chat_sessions.unshift(session);
           } else {
+            if (isCustomer && !currentUser) {
+              const providedToken = String(body.customerToken || '');
+              if (!safeEqualString(signChatToken(sessionId), providedToken)) {
+                return sendJson(403, { success: false, error: 'Session verification required to continue this thread.' });
+              }
+            }
             session.messages = [...(session.messages || []), msg];
-            session.lastMessageText = msg.message;
-            session.lastMessageTime = 'Just now';
+            session.lastMessageText = text;
+            session.lastMessageTime = nowLabel;
+            session.updatedAt = nowIso;
+            if (isCustomer) {
+              if (session.status === 'resolved' || session.status === 'closed') {
+                session.status = 'waiting_agent';
+              }
+              session.unreadAdminCount = (session.unreadAdminCount || 0) + 1;
+              session.unreadStaffCount = session.unreadAdminCount;
+              session.unreadCustomerCount = 0;
+            } else {
+              if (session.status === 'waiting_agent') {
+                session.status = 'open';
+              }
+              session.unreadAdminCount = 0;
+              session.unreadStaffCount = 0;
+              session.unreadCustomerCount = (session.unreadCustomerCount || 0) + 1;
+            }
           }
+
           writeStore(store);
-          return sendJson(200, { success: true, sessionId, messageId: msg.id });
+          const resp = {
+            success: true,
+            sessionId,
+            messageId: msg.id,
+            timestamp: nowLabel,
+          };
+          if (isCustomer) {
+            resp.customerToken = signChatToken(sessionId);
+          }
+          return sendJson(200, resp);
         });
       }
+
+      if (method === 'DELETE') {
+        if (!requireAdmin()) return;
+        const id = params.get('id') || '';
+        store.chat_sessions = store.chat_sessions.filter((s) => s.id !== id);
+        appendAuditLog(store, 'CHAT_SESSION_DELETED', `Chat thread ${id} deleted`, currentUser.username);
+        writeStore(store);
+        return sendJson(200, { success: true, message: 'Conversation deleted' });
+      }
+    }
+
+    // Chat Recovery Request (generates single-use 6-digit verification code)
+    if (type === 'chat_recovery_request') {
+      if (method !== 'POST') return sendJson(405, { success: false, error: 'Method not allowed' });
+      return getBody().then((body) => {
+        const identifier = String(body.identifier || '').trim().toLowerCase();
+        if (!identifier) {
+          return sendJson(400, { success: false, error: 'Please provide your work email or phone number.' });
+        }
+        const sessions = Array.isArray(store.chat_sessions) ? store.chat_sessions : [];
+        const match = sessions.find(
+          (s) =>
+            String(s.customerEmail || '').toLowerCase() === identifier ||
+            String(s.contactIdentifier || '').toLowerCase() === identifier
+        );
+        if (!match) {
+          return sendJson(404, { success: false, error: 'No prior consultation session was found for this contact.' });
+        }
+        const code = String(crypto.randomInt(100000, 999999));
+        chatRecoveryTokens.set(match.id, {
+          code,
+          expiresAt: Date.now() + 15 * 60 * 1000,
+          used: false,
+        });
+        return sendJson(200, {
+          success: true,
+          sessionId: match.id,
+          message: 'A 6-digit verification code has been issued for your session.',
+        });
+      });
+    }
+
+    // Chat Recovery Verify
+    if (type === 'chat_recovery_verify') {
+      if (method !== 'POST') return sendJson(405, { success: false, error: 'Method not allowed' });
+      return getBody().then((body) => {
+        const sessionId = String(body.sessionId || '').trim();
+        const code = String(body.code || '').trim();
+        if (!sessionId || !code) {
+          return sendJson(400, { success: false, error: 'Session ID and verification code are required.' });
+        }
+        const rec = chatRecoveryTokens.get(sessionId);
+        if (!rec || rec.used || Date.now() > rec.expiresAt || !safeEqualString(rec.code, code)) {
+          return sendJson(401, { success: false, error: 'Invalid or expired verification code.' });
+        }
+        rec.used = true;
+        return sendJson(200, {
+          success: true,
+          sessionId,
+          token: signChatToken(sessionId),
+          message: 'Conversation verified successfully.',
+        });
+      });
+    }
+
+    // Customer Chat Transcript Polling (requires HMAC token or admin auth)
+    if (type === 'customer_chat_messages') {
+      const sessionId = params.get('sessionId') || '';
+      const token = params.get('token') || '';
+      if (!sessionId) {
+        return sendJson(400, { success: false, error: 'Missing session ID' });
+      }
+      if (!currentUser && !safeEqualString(signChatToken(sessionId), token)) {
+        return sendJson(403, { success: false, error: 'Unauthorized conversation access.' });
+      }
+      const sessions = Array.isArray(store.chat_sessions) ? store.chat_sessions : [];
+      const match = sessions.find((s) => s.id === sessionId);
+      if (!match) {
+        return sendJson(404, { success: false, error: 'Conversation not found' });
+      }
+      if (!currentUser && match.unreadCustomerCount > 0) {
+        match.unreadCustomerCount = 0;
+        writeStore(store);
+      }
+      return sendJson(200, {
+        success: true,
+        session: {
+          id: match.id,
+          customerName: match.customerName,
+          customerEmail: match.customerEmail,
+          customerCompany: match.customerCompany,
+          customerCountry: match.customerCountry,
+          status: match.status,
+          assignedAgent: match.assignedAgent,
+          updatedAt: match.updatedAt,
+        },
+        messages: match.messages || [],
+      });
     }
 
     // Contact Submissions (Admin only)

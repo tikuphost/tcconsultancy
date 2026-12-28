@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { withBasePath } from '../../utils/mediaAssets';
 import {
   Search,
   ExternalLink,
@@ -210,7 +211,7 @@ export const AdminTopNav: React.FC<AdminTopNavProps> = ({
   }, [query]);
 
   const handleExitToWebsite = () => {
-    window.history.pushState({}, '', '/');
+    window.history.pushState({}, '', withBasePath('/'));
     setIsAdminMode(false);
   };
 
@@ -222,7 +223,7 @@ export const AdminTopNav: React.FC<AdminTopNavProps> = ({
       // Proceed cleanly
     }
     if (onSignedOut) onSignedOut();
-    window.history.pushState({}, '', '/');
+    window.history.pushState({}, '', withBasePath('/'));
     setIsAdminMode(false);
     showToast('Signed out of TC Website Manager', 'info');
   };

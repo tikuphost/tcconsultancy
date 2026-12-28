@@ -32,6 +32,7 @@ import {
   normalizeProjectItem,
   normalizeBlogPost,
   resolveArchitecturalImage,
+  withBasePath,
 } from '../utils/mediaAssets';
 
 interface ToastNotice {
@@ -71,12 +72,22 @@ interface AppContextType {
 
   activeSessionId: string;
   setActiveSessionId: (id: string) => void;
+  visitorSession: ChatSession | null;
+  isChatSyncing: boolean;
+  lastChatSyncedAt: string | null;
 
-  // Customer Chat action
-  sendCustomerMessage: (text: string, userMeta?: { name: string; email: string; company: string; country?: string }) => void;
-  // Admin Chat actions
-  sendAgentMessage: (sessionId: string, text: string) => void;
-  sendStaffMessage: (sessionId: string, text: string) => void;
+  // Customer Chat actions (isolated per visitor + server synced)
+  sendCustomerMessage: (text: string, userMeta?: { name: string; email: string; company: string; country?: string }) => Promise<boolean>;
+  refreshVisitorChat: () => Promise<void>;
+  startNewVisitorChat: () => void;
+  resumeVisitorSession: (sessionId: string, token: string) => Promise<boolean>;
+
+  // Admin Chat actions (server synced)
+  refreshChatSessions: (silent?: boolean) => Promise<void>;
+  sendAgentMessage: (sessionId: string, text: string) => Promise<boolean>;
+  sendStaffMessage: (sessionId: string, text: string) => Promise<boolean>;
+  markSessionRead: (sessionId: string) => void;
+  deleteChatSession: (sessionId: string) => Promise<boolean>;
   updateSessionTags: (sessionId: string, tags: string[]) => void;
   updateSessionStatus: (sessionId: string, status: ChatSession['status']) => void;
   updateSessionPriority: (sessionId: string, priority: ChatSession['priority']) => void;
@@ -268,7 +279,7 @@ const normalizeServicesList = (list: any): ServiceDetail[] => {
   return normalized;
 };
 
-const DEFAULT_BRAND_LOGO = '/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png';
+const DEFAULT_BRAND_LOGO = '/images/tc-consultancy-logo.png';
 
 const DEFAULT_BRANDING: BrandingConfig = {
   siteName: 'TC Consultancy FZC',
@@ -571,9 +582,10 @@ const applyFaviconToHead = (url?: string) => {
       document.head.appendChild(link);
     }
     if (url && url.trim()) {
-      link.href = `${url}?v=${Date.now()}`;
+      const resolved = withBasePath(url.trim());
+      link.href = resolved.startsWith('data:') ? resolved : `${resolved}?v=${Date.now()}`;
     } else {
-      link.href = '/favicon.svg';
+      link.href = withBasePath('/images/tc-consultancy-logo.png');
     }
   } catch {}
 };
@@ -663,6 +675,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isContentLoading, setIsContentLoading] = useState<boolean>(false);
 
   const [activeSessionId, setActiveSessionId] = useState<string>('session-101');
+  const [visitorSession, setVisitorSession] = useState<ChatSession | null>(null);
+  const [visitorChatToken, setVisitorChatToken] = useState<string | null>(null);
+  const [isChatSyncing, setIsChatSyncing] = useState<boolean>(false);
+  const [lastChatSyncedAt, setLastChatSyncedAt] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
 
   // Hostinger Cloud Startup Simulated Telemetry
@@ -754,7 +770,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshAllContent = useCallback(async () => {
     setIsContentLoading(true);
     try {
-      const boot = await contentApi.getBootstrap();
+      let boot = await contentApi.getBootstrap();
+      if (!boot && typeof window !== 'undefined') {
+        try {
+          const staticRes = await fetch(withBasePath('/data/cms_store.json'), {
+            headers: { Accept: 'application/json' },
+          });
+          if (staticRes.ok && (staticRes.headers.get('content-type') || '').includes('application/json')) {
+            const raw = await staticRes.json();
+            if (raw && typeof raw === 'object') {
+              boot = {
+                branding: raw.branding,
+                projects: raw.projects,
+                blogs: raw.blogs,
+                page_sections_home: raw.page_sections_home,
+                page_about_content: raw.page_about_content,
+                page_about_team: raw.page_about_team,
+                services: raw.services,
+                clients: raw.clients,
+                careers: raw.careers,
+                faqs: raw.faqs,
+                settings: raw.settings,
+                navigation_config: raw.navigation_config,
+                footer_config: raw.footer_config,
+                social_links: raw.social_links,
+              };
+            }
+          }
+        } catch {
+          // Keep bundled seed data fallback
+        }
+      }
       if (boot) {
         if (boot.branding) {
           setBranding((prev) => ({
@@ -1002,7 +1048,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedPostSlug(null);
     setIsAdminMode(false);
     if (typeof window !== 'undefined') {
-      const targetPath = newPage === 'home' ? '/' : `/${newPage}`;
+      const targetPath = withBasePath(newPage === 'home' ? '/' : `/${newPage}`);
       if (window.location.pathname !== targetPath) {
         window.history.pushState({ page: newPage }, '', targetPath);
       }
@@ -1010,218 +1056,388 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
-  // Customer Chat Send
-  const sendCustomerMessage = (
+  // Sync all chat sessions & routing tags from backend (Admin Dashboard)
+  const refreshChatSessions = useCallback(async (silent: boolean = false) => {
+    if (!silent) setIsChatSyncing(true);
+    try {
+      const [remoteSessions, remoteTags] = await Promise.all([
+        contentApi.getChatSessions(),
+        contentApi.getChatTags(),
+      ]);
+      if (Array.isArray(remoteSessions)) {
+        const normalized = remoteSessions.map((s, idx) => normalizeChatSessionItem(s, idx));
+        setChatSessions(normalized);
+        setActiveSessionId((prev) => {
+          if (normalized.length === 0) return '';
+          return normalized.some((s) => s.id === prev) ? prev : normalized[0].id;
+        });
+        setLastChatSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      }
+      if (Array.isArray(remoteTags) && remoteTags.length > 0) {
+        setChatTags(remoteTags);
+      }
+    } catch {
+      // Retain existing state if network temporarily unavailable
+    } finally {
+      if (!silent) setIsChatSyncing(false);
+    }
+  }, []);
+
+  // Poll live messages for the active public visitor session (receives Dashboard replies)
+  const refreshVisitorChat = useCallback(async () => {
+    if (!visitorSession?.id || !visitorChatToken) return;
+    try {
+      const res = await contentApi.getCustomerChatMessages(visitorSession.id, visitorChatToken);
+      if (res && Array.isArray(res.messages)) {
+        const lastMsg = res.messages[res.messages.length - 1];
+        setVisitorSession((prev) =>
+          prev && prev.id === visitorSession.id
+            ? {
+                ...prev,
+                ...(res.session || {}),
+                messages: res.messages,
+                lastMessageText: lastMsg?.message || prev.lastMessageText,
+                lastMessageTime: lastMsg?.timestamp || prev.lastMessageTime,
+                unreadCustomerCount: 0,
+              }
+            : prev
+        );
+      }
+    } catch {
+      // Ignore transient poll errors
+    }
+  }, [visitorSession?.id, visitorChatToken]);
+
+  const startNewVisitorChat = useCallback(() => {
+    setVisitorSession(null);
+    setVisitorChatToken(null);
+  }, []);
+
+  const resumeVisitorSession = useCallback(async (sessionId: string, token: string): Promise<boolean> => {
+    try {
+      const res = await contentApi.getCustomerChatMessages(sessionId, token);
+      if (!res) return false;
+      const lastMsg = res.messages[res.messages.length - 1];
+      const hydrated: ChatSession = normalizeChatSessionItem(
+        {
+          ...(res.session || {}),
+          id: sessionId,
+          messages: res.messages,
+          lastMessageText: lastMsg?.message || '',
+          lastMessageTime: lastMsg?.timestamp || 'Just now',
+          unreadCustomerCount: 0,
+        },
+        0
+      );
+      setVisitorChatToken(token);
+      setVisitorSession(hydrated);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // Customer Chat Send (persisted to SQL / backend and visible immediately in Dashboard)
+  const sendCustomerMessage = async (
     text: string,
     userMeta?: { name: string; email: string; company: string; country?: string }
-  ) => {
-    let currentSessionId = activeSessionId;
-    let targetSession = chatSessions.find((s) => s.id === currentSessionId);
+  ): Promise<boolean> => {
+    const cleanText = text.trim();
+    if (!cleanText) return false;
 
     const now = new Date();
     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const isNew = !visitorSession;
+    const sessionId = visitorSession?.id || `session-${Date.now()}`;
 
-    if (!targetSession) {
-      const newSession: ChatSession = {
-        id: 'session-' + Date.now(),
-        contactIdentifier: userMeta?.email || 'guest@client.ae',
-        customerName: userMeta?.name || 'Visitor Lead',
-        customerEmail: userMeta?.email || 'visitor@client.ae',
-        customerCompany: userMeta?.company || 'Prospective Developer',
-        customerCountry: userMeta?.country || 'UAE',
-        status: 'waiting_agent',
-        priority: 'normal',
-        tags: ['New Lead', 'Technical Query'],
-        adminNotes: 'Auto-created via Storefront floating chat widget.',
-        assignedAgent: 'Unassigned',
-        lastMessageText: text,
-        lastMessageTime: 'Just now',
-        unreadAdminCount: 1,
-        unreadCustomerCount: 0,
-        createdAt: now.toISOString(),
-        updatedAt: now.toISOString(),
-        messages: [
-          {
-            id: 'msg-' + Date.now(),
-            sessionId: 'session-' + Date.now(),
-            sender: 'customer',
-            senderName: userMeta?.name || 'Visitor Lead',
-            message: text,
-            timestamp: timeStr,
-            read: true,
-          },
-        ],
-      };
-      setChatSessions((prev) => [newSession, ...prev]);
-      setActiveSessionId(newSession.id);
-      currentSessionId = newSession.id;
+    const senderName = userMeta?.name || visitorSession?.customerName || 'Visitor';
+    const customerEmail = userMeta?.email || visitorSession?.customerEmail || 'guest@tcconsultancy.in';
+    const customerCompany = userMeta?.company || visitorSession?.customerCompany || 'Direct Client';
+    const customerCountry = userMeta?.country || visitorSession?.customerCountry || 'UAE';
 
-      // Auto reply from TC Desk Bot SLA acknowledgement
-      setTimeout(() => {
-        const botReply = {
-          id: 'bot-' + Date.now(),
-          sessionId: currentSessionId,
-          sender: 'system' as const,
-          senderName: 'TC Desk Bot',
-          message:
-            'Thank you for reaching TC Consultancy. Our engineering desk in Sharjah has logged your inquiry. An accredited consultant will connect shortly.',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          read: true,
-        };
-        setChatSessions((prev) =>
-          prev.map((s) =>
-            s.id === currentSessionId
-              ? {
-                  ...s,
-                  messages: [...s.messages, botReply],
-                  lastMessageText: botReply.message,
-                  lastMessageTime: 'Just now',
-                }
-              : s
-          )
-        );
-      }, 1200);
-      return;
-    }
-
-    // Existing session
-    const userMsg = {
-      id: 'msg-' + Date.now(),
-      sessionId: currentSessionId,
-      sender: 'customer' as const,
-      senderName: targetSession.customerName || 'Customer',
-      message: text,
+    const optimisticMsg: ChatMessage = {
+      id: `msg-local-${Date.now()}`,
+      sessionId,
+      sender: 'customer',
+      senderName,
+      message: cleanText,
       timestamp: timeStr,
       read: true,
     };
 
-    setChatSessions((prev) =>
-      prev.map((s) =>
-        s.id === currentSessionId
+    if (isNew) {
+      const draftSession: ChatSession = {
+        id: sessionId,
+        contactIdentifier: customerEmail,
+        customerName: senderName,
+        customerEmail,
+        customerCompany,
+        customerCountry,
+        status: 'waiting_agent',
+        priority: 'normal',
+        tags: ['New Lead'],
+        adminNotes: '',
+        assignedAgent: 'Unassigned',
+        lastMessageText: cleanText,
+        lastMessageTime: timeStr,
+        unreadAdminCount: 1,
+        unreadStaffCount: 1,
+        unreadCustomerCount: 0,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+        messages: [optimisticMsg],
+      };
+      setVisitorSession(draftSession);
+      setChatSessions((prev) => [draftSession, ...prev.filter((s) => s.id !== sessionId)]);
+    } else {
+      setVisitorSession((prev) =>
+        prev
           ? {
-              ...s,
-              messages: [...s.messages, userMsg],
-              lastMessageText: text,
-              lastMessageTime: 'Just now',
-              unreadAdminCount: s.unreadAdminCount + 1,
-              status: s.status === 'closed' || s.status === 'resolved' ? 'waiting_agent' : s.status,
+              ...prev,
+              messages: [...prev.messages, optimisticMsg],
+              lastMessageText: cleanText,
+              lastMessageTime: timeStr,
               updatedAt: now.toISOString(),
             }
-          : s
-      )
-    );
-
-    // Occasional simulated agent acknowledgement
-    setTimeout(() => {
-      const autoAgentReply = {
-        id: 'agent-' + Date.now(),
-        sessionId: currentSessionId,
-        sender: 'agent' as const,
-        senderName: targetSession.assignedAgent && targetSession.assignedAgent !== 'Unassigned'
-          ? targetSession.assignedAgent
-          : 'Simon Davies (QS Lead)',
-        message: 'Thank you for the details. Reviewing your requirements now.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        read: false,
-      };
-
+          : prev
+      );
       setChatSessions((prev) =>
         prev.map((s) =>
-          s.id === currentSessionId
+          s.id === sessionId
             ? {
                 ...s,
-                messages: [...s.messages, autoAgentReply],
-                lastMessageText: autoAgentReply.message,
-                lastMessageTime: 'Just now',
-                unreadCustomerCount: s.unreadCustomerCount + 1,
+                messages: [...s.messages, optimisticMsg],
+                lastMessageText: cleanText,
+                lastMessageTime: timeStr,
+                unreadAdminCount: (s.unreadAdminCount || 0) + 1,
+                unreadStaffCount: (s.unreadStaffCount || s.unreadAdminCount || 0) + 1,
+                status: s.status === 'closed' || s.status === 'resolved' ? 'waiting_agent' : s.status,
+                updatedAt: now.toISOString(),
               }
             : s
         )
       );
-    }, 2500);
+    }
+
+    const res = await contentApi.sendChatMessage({
+      sessionId,
+      sender: 'customer',
+      senderName,
+      message: cleanText,
+      customerName: senderName,
+      customerEmail,
+      customerCompany,
+      customerCountry,
+      customerToken: visitorChatToken || undefined,
+    });
+
+    if (res.success && res.sessionId) {
+      const confirmedToken = res.customerToken || visitorChatToken;
+      if (confirmedToken) {
+        setVisitorChatToken(confirmedToken);
+        // Pull authoritative server transcript (includes SLA acknowledgement on first message)
+        const synced = await contentApi.getCustomerChatMessages(res.sessionId, confirmedToken);
+        if (synced && Array.isArray(synced.messages)) {
+          const lastSynced = synced.messages[synced.messages.length - 1];
+          setVisitorSession((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  id: res.sessionId!,
+                  ...(synced.session || {}),
+                  messages: synced.messages,
+                  lastMessageText: lastSynced?.message || cleanText,
+                  lastMessageTime: lastSynced?.timestamp || timeStr,
+                }
+              : prev
+          );
+          setChatSessions((prev) =>
+            prev.map((s) =>
+              s.id === res.sessionId
+                ? {
+                    ...s,
+                    messages: synced.messages,
+                    lastMessageText: lastSynced?.message || cleanText,
+                    lastMessageTime: lastSynced?.timestamp || timeStr,
+                  }
+                : s
+            )
+          );
+        }
+      }
+      return true;
+    }
+
+    showToast(res.error || 'Could not deliver message to server', 'warning');
+    return false;
   };
 
-  // Agent Chat Send
-  const sendAgentMessage = (sessionId: string, text: string) => {
+  // Staff / Consultant Reply from Dashboard (persisted to SQL / backend)
+  const sendAgentMessage = async (sessionId: string, text: string): Promise<boolean> => {
+    const cleanText = text.trim();
+    if (!cleanText || !sessionId) return false;
+
     const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const session = chatSessions.find((s) => s.id === sessionId);
-    const agentName = session?.assignedAgent || 'TC Senior Consultant';
+    const agentName =
+      session?.assignedAgent && session.assignedAgent !== 'Unassigned'
+        ? session.assignedAgent
+        : 'TC Engineering Desk';
 
-    const newMsg = {
-      id: 'agent-msg-' + Date.now(),
+    const newMsg: ChatMessage = {
+      id: `agent-msg-${Date.now()}`,
       sessionId,
-      sender: 'agent' as const,
+      sender: 'agent',
       senderName: agentName,
-      message: text,
+      message: cleanText,
       timestamp: timeStr,
-      read: false,
+      read: true,
     };
+
+    const nowIso = new Date().toISOString();
 
     setChatSessions((prev) =>
       prev.map((s) =>
         s.id === sessionId
           ? {
               ...s,
+              status: s.status === 'waiting_agent' ? 'open' : s.status,
               messages: [...s.messages, newMsg],
-              lastMessageText: text,
-              lastMessageTime: 'Just now',
-              unreadCustomerCount: s.unreadCustomerCount + 1,
+              lastMessageText: cleanText,
+              lastMessageTime: timeStr,
+              unreadCustomerCount: (s.unreadCustomerCount || 0) + 1,
               unreadAdminCount: 0,
-              updatedAt: new Date().toISOString(),
+              unreadStaffCount: 0,
+              updatedAt: nowIso,
             }
           : s
       )
     );
+
+    if (visitorSession?.id === sessionId) {
+      setVisitorSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: prev.status === 'waiting_agent' ? 'open' : prev.status,
+              messages: [...prev.messages, newMsg],
+              lastMessageText: cleanText,
+              lastMessageTime: timeStr,
+              updatedAt: nowIso,
+            }
+          : prev
+      );
+    }
+
+    const res = await contentApi.sendChatMessage({
+      sessionId,
+      sender: 'agent',
+      senderName: agentName,
+      message: cleanText,
+    });
+
+    if (!res.success) {
+      showToast(res.error || 'Failed to deliver reply to server', 'error');
+      return false;
+    }
+
+    setLastChatSyncedAt(timeStr);
+    return true;
   };
 
-  // Multi-Tag update
+  const markSessionRead = useCallback((sessionId: string) => {
+    setChatSessions((prev) =>
+      prev.map((s) =>
+        s.id === sessionId
+          ? {
+              ...s,
+              unreadAdminCount: 0,
+              unreadStaffCount: 0,
+              messages: s.messages.map((m) => (m.sender === 'customer' ? { ...m, read: true } : m)),
+            }
+          : s
+      )
+    );
+    contentApi.updateChatSession({ sessionId, markRead: true }).catch(() => {});
+  }, []);
+
+  const deleteChatSession = async (sessionId: string): Promise<boolean> => {
+    const ok = await contentApi.deleteChatSession(sessionId);
+    if (ok) {
+      setChatSessions((prev) => {
+        const remaining = prev.filter((s) => s.id !== sessionId);
+        if (activeSessionId === sessionId) {
+          setActiveSessionId(remaining[0]?.id || '');
+        }
+        return remaining;
+      });
+      if (visitorSession?.id === sessionId) {
+        setVisitorSession(null);
+        setVisitorChatToken(null);
+      }
+      showToast('Conversation removed', 'info');
+      return true;
+    }
+    showToast('Failed to delete conversation', 'error');
+    return false;
+  };
+
+  // Multi-Tag update (persisted to backend)
   const updateSessionTags = (sessionId: string, tags: string[]) => {
     setChatSessions((prev) =>
       prev.map((s) => (s.id === sessionId ? { ...s, tags } : s))
     );
 
-    // Update usage counts
     setChatTags((prevTags) =>
       prevTags.map((tag) => {
+        const label = tag.label || tag.name || '';
         const count = chatSessions.filter((s) =>
-          s.id === sessionId ? tags.includes(tag.label) : s.tags.includes(tag.label)
+          s.id === sessionId ? tags.includes(label) : s.tags.includes(label)
         ).length;
         return { ...tag, usageCount: count };
       })
     );
 
-    showToast('Tags updated successfully', 'success');
+    contentApi.updateChatSession({ sessionId, tags }).catch(() => {});
+    showToast('Tags updated', 'success');
   };
 
   const updateSessionStatus = (sessionId: string, status: ChatSession['status']) => {
     setChatSessions((prev) =>
       prev.map((s) => (s.id === sessionId ? { ...s, status } : s))
     );
-    showToast(`Session status changed to ${status}`, 'info');
+    if (visitorSession?.id === sessionId) {
+      setVisitorSession((prev) => (prev ? { ...prev, status } : prev));
+    }
+    contentApi.updateChatSession({ sessionId, status }).catch(() => {});
+    showToast(`Conversation marked as ${status.replace('_', ' ')}`, 'info');
   };
 
   const updateSessionPriority = (sessionId: string, priority: ChatSession['priority']) => {
     setChatSessions((prev) =>
       prev.map((s) => (s.id === sessionId ? { ...s, priority } : s))
     );
-    showToast(`Priority changed to ${priority}`, 'info');
+    contentApi.updateChatSession({ sessionId, priority }).catch(() => {});
+    showToast(`Priority set to ${priority}`, 'info');
   };
 
   const updateSessionNotes = (sessionId: string, adminNotes: string) => {
     setChatSessions((prev) =>
-      prev.map((s) => (s.id === sessionId ? { ...s, adminNotes } : s))
+      prev.map((s) => (s.id === sessionId ? { ...s, adminNotes, staffNotes: adminNotes } : s))
     );
-    showToast('Private notes saved', 'success');
+    contentApi.updateChatSession({ sessionId, adminNotes }).catch(() => {});
+    showToast('Internal notes saved', 'success');
   };
 
   const assignSessionAgent = (sessionId: string, assignedAgent: string) => {
     setChatSessions((prev) =>
       prev.map((s) => (s.id === sessionId ? { ...s, assignedAgent } : s))
     );
+    contentApi.updateChatSession({ sessionId, assignedAgent }).catch(() => {});
     showToast(`Assigned to ${assignedAgent}`, 'info');
   };
 
-  // Tag Management CRUD
+  // Tag Management CRUD (persisted to backend)
   const addTag = (label: string, colour: string) => {
     const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     if (chatTags.some((t) => t.slug === slug)) {
@@ -1230,20 +1446,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     const newTag: ChatTag = {
       id: 'tag-' + Date.now(),
+      name: label.trim(),
       label: label.trim(),
       slug,
+      color: colour || '#3B82F6',
       colour: colour || '#3B82F6',
       isSystem: false,
       usageCount: 0,
     };
     setChatTags((prev) => [...prev, newTag]);
+    contentApi.saveChatTag(newTag).catch(() => {});
     showToast(`Created tag "${label}"`, 'success');
   };
 
   const updateTag = (id: string, updates: Partial<ChatTag>) => {
+    let updatedTag: ChatTag | null = null;
     setChatTags((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, ...updates } : t))
+      prev.map((t) => {
+        if (t.id !== id) return t;
+        updatedTag = { ...t, ...updates };
+        return updatedTag;
+      })
     );
+    if (updatedTag) {
+      contentApi.saveChatTag(updatedTag).catch(() => {});
+    }
     showToast('Tag updated', 'success');
   };
 
@@ -1254,22 +1481,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('System tags are protected from deletion', 'warning');
       return;
     }
-    // Remove from tag list
     setChatTags((prev) => prev.filter((t) => t.id !== id));
-    // Remove from all sessions that reference this tag label
     setChatSessions((prev) =>
       prev.map((s) => ({
         ...s,
-        tags: s.tags.filter((tLabel) => tLabel !== tagToDelete.label),
+        tags: s.tags.filter((tLabel) => tLabel !== (tagToDelete.label || tagToDelete.name)),
       }))
     );
-    showToast(`Tag "${tagToDelete.label}" deleted`, 'info');
+    contentApi.deleteChatTag(id).catch(() => {});
+    showToast(`Tag "${tagToDelete.label || tagToDelete.name}" deleted`, 'info');
   };
 
-  // Additional Tag CRUD helpers
   const createChatTag = (name: string, color: string, description?: string) => {
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    if (chatTags.some((t) => (t.slug === slug || t.name === name || t.label === name))) {
+    if (chatTags.some((t) => t.slug === slug || t.name === name || t.label === name)) {
       showToast('A tag with this name already exists', 'error');
       return;
     }
@@ -1285,24 +1510,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       usageCount: 0,
     };
     setChatTags((prev) => [...prev, newTag]);
+    contentApi.saveChatTag(newTag).catch(() => {});
     showToast(`Created tag "${name}"`, 'success');
   };
 
   const updateChatTag = (id: string, updates: Partial<ChatTag>) => {
+    let updatedTag: ChatTag | null = null;
     setChatTags((prev) =>
-      prev.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              ...updates,
-              name: updates.name || updates.label || t.name || t.label,
-              label: updates.label || updates.name || t.label || t.name,
-              color: updates.color || updates.colour || t.color || t.colour,
-              colour: updates.colour || updates.color || t.colour || t.color,
-            }
-          : t
-      )
+      prev.map((t) => {
+        if (t.id !== id) return t;
+        updatedTag = {
+          ...t,
+          ...updates,
+          name: updates.name || updates.label || t.name || t.label,
+          label: updates.label || updates.name || t.label || t.name,
+          color: updates.color || updates.colour || t.color || t.colour,
+          colour: updates.colour || updates.color || t.colour || t.color,
+        };
+        return updatedTag;
+      })
     );
+    if (updatedTag) {
+      contentApi.saveChatTag(updatedTag).catch(() => {});
+    }
     showToast('Tag updated', 'success');
   };
 
@@ -1311,14 +1541,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetChatData = () => {
-    try {
-      localStorage.removeItem('tc_chat_sessions');
-      localStorage.removeItem('tc_chat_tags');
-    } catch {}
-    setChatSessions(INITIAL_CHAT_SESSIONS);
-    setChatTags(INITIAL_CHAT_TAGS);
-    setActiveSessionId('session-101');
-    showToast('Chat sessions & routing tags reset to initial defaults', 'success');
+    refreshChatSessions(false);
+    showToast('Synced live conversations from server', 'info');
   };
 
   // Quotation Management
@@ -1452,9 +1676,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toast,
         activeSessionId,
         setActiveSessionId,
+        visitorSession,
+        isChatSyncing,
+        lastChatSyncedAt,
         sendCustomerMessage,
+        refreshVisitorChat,
+        startNewVisitorChat,
+        resumeVisitorSession,
+        refreshChatSessions,
         sendAgentMessage,
         sendStaffMessage: sendAgentMessage,
+        markSessionRead,
+        deleteChatSession,
         updateSessionTags,
         updateSessionStatus,
         updateSessionPriority,

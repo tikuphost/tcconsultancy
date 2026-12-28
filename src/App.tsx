@@ -13,7 +13,7 @@ import { FaqSection } from './components/home/FaqSection';
 import { ContactSection } from './components/home/ContactSection';
 import { Footer } from './components/footer/Footer';
 import { authApi } from './services/api';
-import { LOCAL_MEDIA, sanitizeExternalUrl, withBasePath } from './utils/mediaAssets';
+import { LOCAL_MEDIA, sanitizeExternalUrl, stripBasePath, withBasePath } from './utils/mediaAssets';
 import { CheckCircle2, AlertTriangle, Info, ShieldCheck } from 'lucide-react';
 
 // Lazy-load secondary pages, modals, and the entire Admin Dashboard so initial homepage loads near-instantly
@@ -169,7 +169,7 @@ const MainLayout: React.FC = () => {
   // Synchronously match known public/admin routes without blocking first paint
   React.useEffect(() => {
     const handleLocationChange = () => {
-      const rawPath = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+      const rawPath = stripBasePath(window.location.pathname);
       const publicRoutes = [
         '',
         'home',

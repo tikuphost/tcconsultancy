@@ -223,7 +223,7 @@ export const AdminBrandingSection: React.FC = () => {
 
         // Update address bar without reload
         if (typeof window !== 'undefined' && window.history) {
-          window.history.replaceState({}, '', `/${res.admin_slug}/`);
+          window.history.replaceState({}, '', withBasePath(`/${res.admin_slug}/`));
         }
       } else {
         setSlugError(res.error || 'Failed to update admin slug. Verify your password.');

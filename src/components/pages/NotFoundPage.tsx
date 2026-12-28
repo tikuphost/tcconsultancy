@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { withBasePath } from '../../utils/mediaAssets';
 import { Building2, ArrowLeft, Home, Compass } from 'lucide-react';
 
 export const NotFoundPage: React.FC = () => {
@@ -9,7 +10,7 @@ export const NotFoundPage: React.FC = () => {
     setIsAdminMode(false);
     setPage('home');
     if (typeof window !== 'undefined' && window.history) {
-      window.history.pushState({}, '', '/');
+      window.history.pushState({}, '', withBasePath('/'));
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -46,7 +47,7 @@ export const NotFoundPage: React.FC = () => {
             onClick={() => {
               setPage('services');
               if (typeof window !== 'undefined' && window.history) {
-                window.history.pushState({}, '', '/#services');
+                window.history.pushState({}, '', withBasePath('/services'));
               }
             }}
             className="w-full sm:w-auto px-5 py-3 bg-white hover:bg-slate-50 text-slate-700 font-bold uppercase tracking-wider text-xs rounded-lg transition border border-slate-300 flex items-center justify-center gap-1.5 cursor-pointer"

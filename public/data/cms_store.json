@@ -9,17 +9,17 @@
     "whatsapp_phone": "+91 8105233700",
     "contact_fax": "+971 6 557 3925",
     "office_address": "P. O. Box 7970, SAIF Zone, Sharjah, United Arab Emirates",
-    "site_logo_url": "/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png",
+    "site_logo_url": "/images/tc-consultancy-logo.png",
     "site_logo_dark_url": "",
-    "site_logo_mobile_url": "/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png",
+    "site_logo_mobile_url": "/images/tc-consultancy-logo.png",
     "site_favicon_url": ""
   },
   "branding": {
     "siteName": "TC Consultancy FZC",
     "siteTagline": "Engineering & Project Management",
-    "siteLogoUrl": "/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png",
+    "siteLogoUrl": "/images/tc-consultancy-logo.png",
     "siteLogoDarkUrl": "",
-    "siteLogoMobileUrl": "/assets/aistudio/Twin_Swoosh_TC_Consultancy_Logo_7cb278d1.png",
+    "siteLogoMobileUrl": "/images/tc-consultancy-logo.png",
     "siteFaviconUrl": ""
   },
   "social_links": [
@@ -944,6 +944,152 @@
   ],
   "quotations": [],
   "contact_submissions": [],
+  "chat_tags": [
+    {
+      "id": "tag-1",
+      "name": "Bulk RFQ",
+      "label": "Bulk RFQ",
+      "slug": "bulk-rfq",
+      "color": "#3B82F6",
+      "colour": "#3B82F6",
+      "description": "High volume commercial quotation inquiries",
+      "isSystem": true,
+      "usageCount": 1
+    },
+    {
+      "id": "tag-2",
+      "name": "Design Consultancy",
+      "label": "Design Consultancy",
+      "slug": "design-consultancy",
+      "color": "#10B981",
+      "colour": "#10B981",
+      "description": "Architectural, Structural, MEP design requests",
+      "isSystem": true,
+      "usageCount": 1
+    },
+    {
+      "id": "tag-3",
+      "name": "Project Management",
+      "label": "Project Management",
+      "slug": "project-management",
+      "color": "#8B5CF6",
+      "colour": "#8B5CF6",
+      "description": "Site oversight, technical briefs, contractor management",
+      "isSystem": true,
+      "usageCount": 0
+    },
+    {
+      "id": "tag-4",
+      "name": "Commercial Management",
+      "label": "Commercial Management",
+      "slug": "commercial-management",
+      "color": "#06B6D4",
+      "colour": "#06B6D4",
+      "description": "Cost control, variation valuation, tender BOQ",
+      "isSystem": true,
+      "usageCount": 0
+    },
+    {
+      "id": "tag-5",
+      "name": "TPI Services",
+      "label": "TPI Services",
+      "slug": "tpi-services",
+      "color": "#EC4899",
+      "colour": "#EC4899",
+      "description": "Third Party Inspection for Mechanical, Civil & MEP",
+      "isSystem": true,
+      "usageCount": 0
+    },
+    {
+      "id": "tag-6",
+      "name": "Urgent",
+      "label": "Urgent",
+      "slug": "urgent",
+      "color": "#EF4444",
+      "colour": "#EF4444",
+      "description": "Requires immediate 1-hour response SLA",
+      "isSystem": true,
+      "usageCount": 1
+    },
+    {
+      "id": "tag-7",
+      "name": "VIP Client",
+      "label": "VIP Client",
+      "slug": "vip-client",
+      "color": "#F59E0B",
+      "colour": "#F59E0B",
+      "description": "Strategic developers and governmental authorities",
+      "isSystem": true,
+      "usageCount": 1
+    },
+    {
+      "id": "tag-8",
+      "name": "New Lead",
+      "label": "New Lead",
+      "slug": "new-lead",
+      "color": "#14B8A6",
+      "colour": "#14B8A6",
+      "description": "First-time prospect inquiring through portal",
+      "isSystem": true,
+      "usageCount": 0
+    }
+  ],
+  "chat_sessions": [
+    {
+      "id": "session-101",
+      "contactIdentifier": "ahmed.mansoori@aldar-partner.ae",
+      "customerName": "Eng. Ahmed Al-Mansoori",
+      "customerEmail": "ahmed.mansoori@aldar-partner.ae",
+      "customerCompany": "Apex Developments LLC",
+      "customerCountry": "UAE",
+      "status": "open",
+      "priority": "urgent",
+      "tags": [
+        "Bulk RFQ",
+        "Design Consultancy",
+        "VIP Client",
+        "Urgent"
+      ],
+      "adminNotes": "High-value prospect interested in full schematic MEP and QS for 42-storey tower in Al Reem Island.",
+      "assignedAgent": "Unassigned",
+      "lastMessageText": "Can you please review the project brief and provide an estimated timeline for BOQ preparation?",
+      "lastMessageTime": "09:18 AM",
+      "lastActive": "09:18 AM",
+      "unreadAdminCount": 1,
+      "unreadCustomerCount": 0,
+      "createdAt": "2026-12-26T09:05:00.000Z",
+      "updatedAt": "2026-12-26T09:18:00.000Z",
+      "messages": [
+        {
+          "id": "m-1",
+          "sessionId": "session-101",
+          "sender": "customer",
+          "senderName": "Eng. Ahmed Al-Mansoori",
+          "message": "Hello TC Consultancy team. We have a mixed-use hospitality project in Abu Dhabi requiring comprehensive cost advisory.",
+          "timestamp": "09:05 AM",
+          "read": true
+        },
+        {
+          "id": "m-2",
+          "sessionId": "session-101",
+          "sender": "system",
+          "senderName": "TC Consultancy Desk",
+          "message": "Thank you for contacting TC Consultancy FZC. Our engineering team in Sharjah has received your inquiry and will reply shortly.",
+          "timestamp": "09:05 AM",
+          "read": true
+        },
+        {
+          "id": "m-3",
+          "sessionId": "session-101",
+          "sender": "customer",
+          "senderName": "Eng. Ahmed Al-Mansoori",
+          "message": "Can you please review the project brief and provide an estimated timeline for BOQ preparation?",
+          "timestamp": "09:18 AM",
+          "read": false
+        }
+      ]
+    }
+  ],
   "audit_logs": [
     {
       "id": 1,
@@ -952,5 +1098,6 @@
       "username": "system",
       "created_at": "2026-12-26T10:02:42.829Z"
     }
-  ]
+  ],
+  "media": []
 }

@@ -383,9 +383,14 @@ switch ($type) {
         break;
 
     // --------------------------------------------------------------------------
-    // CHAT SESSIONS & MESSAGES (ADMIN)
+    // CHAT SESSIONS & MESSAGES (TWO-WAY LIVE SYNC: WEBSITE <-> DASHBOARD)
     // --------------------------------------------------------------------------
     case 'chat_sessions':
+        $chatSecret = (defined('DB_PASS') ? DB_PASS : '') . '|' . (defined('DB_NAME') ? DB_NAME : '') . '|' . __DIR__;
+        $signChatToken = function($sid) use ($chatSecret) {
+            return hash_hmac('sha256', (string)$sid, $chatSecret);
+        };
+
         if ($method === 'GET') {
             require_admin_auth();
             $stmt = $pdo->query("SELECT * FROM chat_sessions ORDER BY updated_at DESC");
@@ -433,36 +438,139 @@ switch ($type) {
             }
             json_response(['success' => true, 'data' => $result]);
 
-        } elseif ($method === 'POST') {
+        } elseif ($method === 'POST' || $method === 'PUT') {
             $in = get_json_input();
-            $sessionId = $in['sessionId'] ?? ('session-' . time());
-            $sender = $in['sender'] ?? 'customer';
-            $senderName = $in['senderName'] ?? ($sender === 'customer' ? 'Visitor' : 'TC Staff');
-            $text = trim($in['message'] ?? '');
+            $action = $in['action'] ?? 'send_message';
 
-            if (empty($text)) json_response(['success' => false, 'error' => 'Message is empty'], 400);
+            // Admin metadata update (status, priority, tags, notes, agent, markRead)
+            if ($action === 'update_session' || $method === 'PUT') {
+                require_admin_auth();
+                $sessionId = sanitize_string($in['sessionId'] ?? ($in['id'] ?? ''));
+                if (empty($sessionId)) {
+                    json_response(['success' => false, 'error' => 'Missing sessionId'], 400);
+                }
 
-            // Ensure session exists
-            $chk = $pdo->prepare("SELECT id FROM chat_sessions WHERE id = ?");
+                $fields = [];
+                $values = [];
+
+                if (isset($in['status'])) {
+                    $allowedStatus = ['open', 'active', 'waiting_agent', 'pending', 'resolved', 'closed'];
+                    if (in_array($in['status'], $allowedStatus, true)) {
+                        $fields[] = 'status = ?';
+                        $values[] = $in['status'];
+                    }
+                }
+                if (isset($in['priority'])) {
+                    $allowedPriority = ['low', 'normal', 'high', 'urgent'];
+                    if (in_array($in['priority'], $allowedPriority, true)) {
+                        $fields[] = 'priority = ?';
+                        $values[] = $in['priority'];
+                    }
+                }
+                if (isset($in['tags']) && is_array($in['tags'])) {
+                    $cleanTags = array_values(array_unique(array_filter(array_map('sanitize_string', $in['tags']))));
+                    $fields[] = 'tags = ?';
+                    $values[] = json_encode($cleanTags);
+                }
+                if (array_key_exists('adminNotes', $in) || array_key_exists('staffNotes', $in)) {
+                    $notes = sanitize_string((string)($in['adminNotes'] ?? $in['staffNotes'] ?? ''));
+                    $fields[] = 'admin_notes = ?';
+                    $values[] = $notes;
+                }
+                if (isset($in['assignedAgent'])) {
+                    $fields[] = 'assigned_agent = ?';
+                    $values[] = sanitize_string((string)$in['assignedAgent']);
+                }
+                if (!empty($in['markRead'])) {
+                    $fields[] = 'unread_admin_count = 0';
+                }
+
+                if (!empty($fields)) {
+                    $values[] = $sessionId;
+                    $sql = "UPDATE chat_sessions SET " . implode(', ', $fields) . " WHERE id = ?";
+                    $upd = $pdo->prepare($sql);
+                    $upd->execute($values);
+                    if (!empty($in['markRead'])) {
+                        $mr = $pdo->prepare("UPDATE chat_messages SET is_read = 1 WHERE session_id = ? AND sender = 'customer'");
+                        $mr->execute([$sessionId]);
+                    }
+                }
+                json_response(['success' => true, 'sessionId' => $sessionId, 'message' => 'Session updated']);
+            }
+
+            $rawSender = strtolower(trim((string)($in['sender'] ?? 'customer')));
+            $isCustomer = ($rawSender === 'customer');
+            $sender = $isCustomer ? 'customer' : ($rawSender === 'system' ? 'system' : 'agent');
+
+            // Strictly enforce admin authentication for staff/agent/system messages
+            if (!$isCustomer) {
+                require_admin_auth();
+            }
+
+            $text = trim((string)($in['message'] ?? ''));
+            if (empty($text)) {
+                json_response(['success' => false, 'error' => 'Message is empty'], 400);
+            }
+            if (mb_strlen($text) > 4000) {
+                $text = mb_substr($text, 0, 4000);
+            }
+
+            $sessionId = sanitize_string((string)($in['sessionId'] ?? ''));
+            if (empty($sessionId)) {
+                $sessionId = 'session-' . time() . '-' . random_int(100, 999);
+            }
+
+            $senderName = sanitize_string((string)($in['senderName'] ?? ($isCustomer ? ($in['customerName'] ?? 'Visitor') : ($_SESSION['tc_admin_name'] ?? 'TC Staff'))));
+            $nowLabel = date('h:i A');
+
+            // Check if session exists
+            $chk = $pdo->prepare("SELECT id, status FROM chat_sessions WHERE id = ?");
             $chk->execute([$sessionId]);
-            if (!$chk->fetch()) {
-                $insSession = $pdo->prepare("INSERT INTO chat_sessions (id, contact_identifier, customer_name, customer_email, customer_company, customer_country, status, priority, tags, last_message_text, last_message_time, unread_admin_count) VALUES (?, ?, ?, ?, ?, ?, 'waiting_agent', 'normal', '[\"New Lead\"]', ?, 'Just now', 1)");
+            $existingSession = $chk->fetch();
+            $isNewSession = !$existingSession;
+
+            if ($isNewSession) {
+                if (!$isCustomer) {
+                    json_response(['success' => false, 'error' => 'Chat session not found'], 404);
+                }
+                $customerName = sanitize_string((string)($in['customerName'] ?? 'Visitor Lead'));
+                $customerEmail = filter_var(trim((string)($in['customerEmail'] ?? '')), FILTER_VALIDATE_EMAIL) ?: 'guest@tcconsultancy.in';
+                $customerCompany = sanitize_string((string)($in['customerCompany'] ?? 'Direct Client'));
+                $customerCountry = sanitize_string((string)($in['customerCountry'] ?? 'UAE'));
+
+                $insSession = $pdo->prepare("INSERT INTO chat_sessions (id, contact_identifier, customer_name, customer_email, customer_company, customer_country, status, priority, tags, last_message_text, last_message_time, unread_admin_count, unread_customer_count) VALUES (?, ?, ?, ?, ?, ?, 'waiting_agent', 'normal', '[\"New Lead\"]', ?, ?, 1, 0)");
                 $insSession->execute([
                     $sessionId,
-                    $in['customerEmail'] ?? 'guest@tcconsultancy.in',
-                    $in['customerName'] ?? 'Visitor Lead',
-                    $in['customerEmail'] ?? 'guest@tcconsultancy.in',
-                    $in['customerCompany'] ?? 'Corporate Client',
-                    $in['customerCountry'] ?? 'UAE',
-                    $text
+                    $customerEmail,
+                    $customerName,
+                    $customerEmail,
+                    $customerCompany,
+                    $customerCountry,
+                    $text,
+                    $nowLabel
                 ]);
             } else {
-                $updSession = $pdo->prepare("UPDATE chat_sessions SET last_message_text = ?, last_message_time = 'Just now', unread_admin_count = unread_admin_count + 1 WHERE id = ?");
-                $updSession->execute([$text, $sessionId]);
+                // Verify ownership token when customer posts to an existing session
+                if ($isCustomer && !is_admin_logged_in()) {
+                    $providedToken = (string)($in['customerToken'] ?? '');
+                    if (!hash_equals($signChatToken($sessionId), $providedToken)) {
+                        json_response(['success' => false, 'error' => 'Session verification required to continue this thread.'], 403);
+                    }
+                }
+
+                if ($isCustomer) {
+                    $reopenStatus = in_array($existingSession['status'], ['resolved', 'closed'], true) ? 'waiting_agent' : $existingSession['status'];
+                    $updSession = $pdo->prepare("UPDATE chat_sessions SET status = ?, last_message_text = ?, last_message_time = ?, unread_admin_count = unread_admin_count + 1, unread_customer_count = 0 WHERE id = ?");
+                    $updSession->execute([$reopenStatus, $text, $nowLabel, $sessionId]);
+                } else {
+                    $nextStatus = ($existingSession['status'] === 'waiting_agent') ? 'open' : $existingSession['status'];
+                    $updSession = $pdo->prepare("UPDATE chat_sessions SET status = ?, last_message_text = ?, last_message_time = ?, unread_admin_count = 0, unread_customer_count = unread_customer_count + 1 WHERE id = ?");
+                    $updSession->execute([$nextStatus, $text, $nowLabel, $sessionId]);
+                }
             }
 
             // Insert Message
-            $msgId = 'msg-' . time() . '-' . rand(100, 999);
+            $msgId = 'msg-' . time() . '-' . random_int(100, 999);
             $insMsg = $pdo->prepare("INSERT INTO chat_messages (id, session_id, sender, sender_name, message, timestamp, is_read) VALUES (?, ?, ?, ?, ?, ?, ?)");
             $insMsg->execute([
                 $msgId,
@@ -470,11 +578,39 @@ switch ($type) {
                 $sender,
                 $senderName,
                 $text,
-                date('h:i A'),
-                $sender === 'customer' ? 0 : 1
+                $nowLabel,
+                $isCustomer ? 0 : 1
             ]);
 
-            json_response(['success' => true, 'sessionId' => $sessionId, 'messageId' => $msgId]);
+            // Insert single SLA acknowledgement on brand-new customer session
+            if ($isNewSession && $isCustomer) {
+                $botId = 'sys-' . time() . '-' . random_int(100, 999);
+                $botText = 'Thank you for contacting TC Consultancy FZC. Your inquiry has been routed to our Sharjah engineering desk — a consultant will reply here shortly.';
+                $insBot = $pdo->prepare("INSERT INTO chat_messages (id, session_id, sender, sender_name, message, timestamp, is_read) VALUES (?, ?, 'system', 'TC Engineering Desk', ?, ?, 1)");
+                $insBot->execute([$botId, $sessionId, $botText, $nowLabel]);
+            }
+
+            $resp = [
+                'success'   => true,
+                'sessionId' => $sessionId,
+                'messageId' => $msgId,
+                'timestamp' => $nowLabel,
+            ];
+            if ($isCustomer) {
+                $resp['customerToken'] = $signChatToken($sessionId);
+            }
+            json_response($resp);
+
+        } elseif ($method === 'DELETE') {
+            require_admin_auth();
+            $id = sanitize_string((string)($_GET['id'] ?? ''));
+            if (empty($id)) {
+                json_response(['success' => false, 'error' => 'Missing session ID'], 400);
+            }
+            $pdo->prepare("DELETE FROM chat_messages WHERE session_id = ?")->execute([$id]);
+            $pdo->prepare("DELETE FROM chat_sessions WHERE id = ?")->execute([$id]);
+            log_audit_event('CHAT_SESSION_DELETED', "Chat thread $id deleted");
+            json_response(['success' => true, 'message' => 'Conversation deleted']);
         }
         break;
 
@@ -484,7 +620,7 @@ switch ($type) {
     case 'chat_recovery_request':
         if ($method !== 'POST') json_response(['success' => false, 'error' => 'Method not allowed'], 405);
         $in = get_json_input();
-        $identifier = trim($in['identifier'] ?? '');
+        $identifier = trim((string)($in['identifier'] ?? ''));
 
         if (empty($identifier)) {
             json_response(['success' => false, 'error' => 'Please provide your work email or phone number.'], 400);
@@ -498,8 +634,8 @@ switch ($type) {
             json_response(['success' => false, 'error' => 'No prior active consultation session was found for this contact.'], 404);
         }
 
-        // Generate 6-digit verification code
-        $code = strval(rand(100000, 999999));
+        // Generate cryptographically secure 6-digit single-use verification code
+        $code = strval(random_int(100000, 999999));
         $expires = date('Y-m-d H:i:s', time() + 900); // 15 mins
 
         $tokStmt = $pdo->prepare("INSERT INTO chat_verification_tokens (session_id, contact_identifier, token_code, expires_at) VALUES (?, ?, ?, ?)");
@@ -510,16 +646,15 @@ switch ($type) {
         json_response([
             'success'   => true,
             'sessionId' => $session['id'],
-            'message'   => 'A 6-digit secure verification code has been issued.',
-            'testCode'  => $code // Returned for instant preview verification
+            'message'   => 'A 6-digit verification code has been generated for your consultation session.'
         ]);
         break;
 
     case 'chat_recovery_verify':
         if ($method !== 'POST') json_response(['success' => false, 'error' => 'Method not allowed'], 405);
         $in = get_json_input();
-        $sessionId = trim($in['sessionId'] ?? '');
-        $code = trim($in['code'] ?? '');
+        $sessionId = sanitize_string((string)($in['sessionId'] ?? ''));
+        $code = trim((string)($in['code'] ?? ''));
 
         if (empty($sessionId) || empty($code)) {
             json_response(['success' => false, 'error' => 'Session ID and verification code are required.'], 400);
@@ -533,12 +668,11 @@ switch ($type) {
             json_response(['success' => false, 'error' => 'Invalid or expired verification code. Please request a new code.'], 401);
         }
 
-        // Mark code used
         $upd = $pdo->prepare("UPDATE chat_verification_tokens SET is_used = 1 WHERE id = ?");
         $upd->execute([$tokenRow['id']]);
 
-        // Secure token for this session
-        $token = hash('sha256', $sessionId . 'tc_secure_salt_2026');
+        $chatSecret = (defined('DB_PASS') ? DB_PASS : '') . '|' . (defined('DB_NAME') ? DB_NAME : '') . '|' . __DIR__;
+        $token = hash_hmac('sha256', (string)$sessionId, $chatSecret);
 
         json_response([
             'success'   => true,
@@ -549,16 +683,24 @@ switch ($type) {
         break;
 
     case 'customer_chat_messages':
-        $sessionId = isset($_GET['sessionId']) ? $_GET['sessionId'] : '';
-        $token = isset($_GET['token']) ? $_GET['token'] : '';
+        $sessionId = sanitize_string((string)($_GET['sessionId'] ?? ''));
+        $token = (string)($_GET['token'] ?? '');
 
         if (empty($sessionId)) {
             json_response(['success' => false, 'error' => 'Missing session ID'], 400);
         }
 
-        $expectedToken = hash('sha256', $sessionId . 'tc_secure_salt_2026');
-        if (!is_admin_logged_in() && $token !== $expectedToken) {
+        $chatSecret = (defined('DB_PASS') ? DB_PASS : '') . '|' . (defined('DB_NAME') ? DB_NAME : '') . '|' . __DIR__;
+        $expectedToken = hash_hmac('sha256', (string)$sessionId, $chatSecret);
+        if (!is_admin_logged_in() && !hash_equals($expectedToken, $token)) {
             json_response(['success' => false, 'error' => 'Unauthorized conversation access.'], 403);
+        }
+
+        $sStmt = $pdo->prepare("SELECT id, customer_name, customer_email, customer_company, customer_country, status, assigned_agent, updated_at FROM chat_sessions WHERE id = ? LIMIT 1");
+        $sStmt->execute([$sessionId]);
+        $sRow = $sStmt->fetch();
+        if (!$sRow) {
+            json_response(['success' => false, 'error' => 'Conversation not found'], 404);
         }
 
         $stmt = $pdo->prepare("SELECT id, session_id, sender, sender_name, message, timestamp, is_read FROM chat_messages WHERE session_id = ? ORDER BY created_at ASC");
@@ -575,7 +717,25 @@ switch ($type) {
             ];
         }, $stmt->fetchAll());
 
-        json_response(['success' => true, 'messages' => $messages]);
+        // Clear customer unread counter when visitor fetches transcript
+        if (!is_admin_logged_in()) {
+            $pdo->prepare("UPDATE chat_sessions SET unread_customer_count = 0 WHERE id = ?")->execute([$sessionId]);
+        }
+
+        json_response([
+            'success'  => true,
+            'session'  => [
+                'id'              => $sRow['id'],
+                'customerName'    => $sRow['customer_name'],
+                'customerEmail'   => $sRow['customer_email'],
+                'customerCompany' => $sRow['customer_company'],
+                'customerCountry' => $sRow['customer_country'],
+                'status'          => $sRow['status'],
+                'assignedAgent'   => $sRow['assigned_agent'],
+                'updatedAt'       => $sRow['updated_at'],
+            ],
+            'messages' => $messages
+        ]);
         break;
 
     // --------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { contentApi } from '../../services/api';
+import { withBasePath } from '../../utils/mediaAssets';
 import { ContentEditor } from './ContentEditor';
 import {
   Globe,
@@ -723,7 +724,7 @@ export const AdminPagesSection: React.FC = () => {
 
         <button
           onClick={() => {
-            window.history.pushState({}, '', currentPage.slug);
+            window.history.pushState({}, '', withBasePath(currentPage.slug));
             setPage(currentPage.id as any);
             setIsAdminMode(false);
             showToast(`Viewing live ${currentPage.name} page`, 'info');

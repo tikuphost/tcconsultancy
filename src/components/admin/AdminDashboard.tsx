@@ -86,7 +86,7 @@ const SectionLoader: React.FC = () => (
 );
 
 export const AdminDashboard: React.FC = () => {
-  const { setIsAdminMode, showToast, resetChatData, branding, refreshAllContent } = useApp();
+  const { setIsAdminMode, showToast, resetChatData, branding, refreshAllContent, refreshChatSessions } = useApp();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -126,6 +126,18 @@ export const AdminDashboard: React.FC = () => {
       isMounted = false;
     };
   }, []);
+
+  // Keep Dashboard live chat conversations synced with backend while authenticated
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    refreshChatSessions(true);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshChatSessions(true);
+      }
+    }, 6000);
+    return () => window.clearInterval(interval);
+  }, [isAuthenticated, refreshChatSessions]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -378,7 +390,7 @@ export const AdminDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                window.history.pushState({}, '', '/');
+                window.history.pushState({}, '', withBasePath('/'));
                 setIsAdminMode(false);
               }}
               className="inline-flex items-center gap-1.5 text-slate-600 hover:text-[#0B1F3A] font-medium cursor-pointer"
