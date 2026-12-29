@@ -3,12 +3,12 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig, Plugin} from 'vite';
-import {devCmsMiddleware} from './scripts/dev-cms-middleware.js';
 
 function devCmsPlugin(): Plugin {
   return {
     name: 'vite-plugin-dev-cms-backend',
-    configureServer(server) {
+    async configureServer(server) {
+      const {devCmsMiddleware} = await import('./scripts/dev-cms-middleware.js');
       server.middlewares.use(devCmsMiddleware);
     },
   };
@@ -77,6 +77,11 @@ function aistudioMediaPlugin(): Plugin {
 const getBase = () => {
   if (process.env.VITE_BASE_PATH) {
     const cleaned = process.env.VITE_BASE_PATH.replace(/^\/+|\/+$/g, '');
+    return cleaned ? `/${cleaned}/` : '/';
+  }
+  // When deployed via GitHub Actions configure-pages, PAGES_ORIGIN confirms Pages metadata succeeded
+  if (process.env.PAGES_ORIGIN) {
+    const cleaned = (process.env.PAGES_BASE_PATH || '').replace(/^\/+|\/+$/g, '');
     return cleaned ? `/${cleaned}/` : '/';
   }
   if (process.env.GITHUB_REPOSITORY) {

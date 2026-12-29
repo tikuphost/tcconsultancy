@@ -34,17 +34,18 @@
       })();
     </script>
   </head>
-  <body class="bg-[#F8FAFC] text-[#0B1F3A] font-sans antialiased selection:bg-[#00448C] selection:text-white">
+  <body style="margin: 0;" class="bg-[#F8FAFC] text-[#0B1F3A] font-sans antialiased selection:bg-[#00448C] selection:text-white">
     <div id="root">
-      <div id="pre-hydration-loader" style="position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(160deg, #FFFFFF 0%, #F5F9FE 55%, #E9F2FC 100%); color: #111827; font-family: 'Sora', 'Manrope', system-ui, -apple-system, sans-serif; padding: 24px; text-align: center; overflow: hidden;">
+      <div id="pre-hydration-loader" style="box-sizing: border-box; position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(160deg, #FFFFFF 0%, #F5F9FE 55%, #E9F2FC 100%); color: #111827; font-family: 'Sora', 'Manrope', system-ui, -apple-system, sans-serif; padding: 24px; text-align: center; overflow: hidden;">
         <!-- Top Brand Swoosh Accent Strip -->
         <div style="position: fixed; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #111827 0%, #00448C 58%, #0A5DB8 100%);"></div>
 
         <!-- Logo Presentation Stage -->
-        <div style="background: #FFFFFF; border: 1px solid rgba(0, 68, 140, 0.12); border-radius: 24px; padding: 36px 44px 32px; box-shadow: 0 20px 50px -16px rgba(0, 68, 140, 0.14), 0 4px 12px -4px rgba(17, 24, 39, 0.06); max-width: 380px; width: 100%;">
+        <div style="box-sizing: border-box; background: #FFFFFF; border: 1px solid rgba(0, 68, 140, 0.12); border-radius: 24px; padding: 36px 44px 32px; box-shadow: 0 20px 50px -16px rgba(0, 68, 140, 0.14), 0 4px 12px -4px rgba(17, 24, 39, 0.06); max-width: 380px; width: 100%;">
           <img
             src="%BASE_URL%images/tc-consultancy-logo.png"
             alt="TC Consultancy FZC"
+            onerror="this.style.display='none'"
             style="height: 84px; max-width: 260px; width: auto; object-fit: contain; display: block; margin: 0 auto 18px; animation: tcSplashPulse 2.2s ease-in-out infinite;"
           />
           <div style="font-size: 13px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #00448C;">
@@ -65,8 +66,8 @@
         </div>
 
         <!-- Failsafe container shown only if loading stalls or encounters runtime error -->
-        <div id="loader-failsafe" style="display: none; margin-top: 20px; max-width: 380px; width: 100%; background: #FFFFFF; border: 1px solid rgba(0, 68, 140, 0.22); border-radius: 14px; padding: 14px 18px; font-size: 12px; box-shadow: 0 10px 25px rgba(0, 68, 140, 0.08);">
-          <p id="loader-error-text" style="color: #B91C1C; margin: 0 0 10px 0; font-size: 11px; font-weight: 600;">Connection is slower than expected. Click reload to retry.</p>
+        <div id="loader-failsafe" style="display: none; box-sizing: border-box; margin-top: 20px; max-width: 420px; width: 100%; background: #FFFFFF; border: 1px solid rgba(0, 68, 140, 0.22); border-radius: 14px; padding: 16px 20px; font-size: 12px; box-shadow: 0 10px 25px rgba(0, 68, 140, 0.08);">
+          <p id="loader-error-text" style="color: #B91C1C; margin: 0 0 10px 0; font-size: 11.5px; font-weight: 600; line-height: 1.5;">Connection is slower than expected. Click reload to retry.</p>
           <div style="display: flex; gap: 8px; justify-content: center;">
             <button onclick="window.location.reload()" style="background: #00448C; color: #FFFFFF; border: none; border-radius: 8px; padding: 7px 16px; font-weight: 700; font-size: 11px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.05em;">
               Reload
@@ -82,21 +83,39 @@
     <!-- Pre-hydration watchdog timer -->
     <script>
       (function() {
-        setTimeout(function() {
-          var failsafe = document.getElementById('loader-failsafe');
-          if (failsafe) {
-            failsafe.style.display = 'block';
-          }
-        }, 12000);
-
-        window.addEventListener('error', function(e) {
+        var showNotice = function(msg) {
           var failsafe = document.getElementById('loader-failsafe');
           var errorText = document.getElementById('loader-error-text');
-          if (failsafe && errorText) {
-            failsafe.style.display = 'block';
-            errorText.innerText = 'Initialization notice: ' + (e.message || 'Script load failure');
+          if (failsafe) failsafe.style.display = 'block';
+          if (errorText && msg) errorText.innerText = msg;
+        };
+
+        // Detect when GitHub Pages is serving raw unbuilt source files from a branch instead of GitHub Actions
+        var isGithubPages = window.location.hostname.indexOf('github.io') !== -1;
+        if (isGithubPages) {
+          window.addEventListener('DOMContentLoaded', function() {
+            var rawEntry = document.querySelector('script[src="/src/main.tsx"]');
+            if (rawEntry) {
+              showNotice('GitHub Pages is serving raw source files from a branch. In your GitHub repository go to Settings → Pages → Build and deployment → Source and select "GitHub Actions".');
+            }
+          });
+        }
+
+        setTimeout(function() {
+          var loader = document.getElementById('pre-hydration-loader');
+          if (loader) {
+            showNotice('The site is taking longer than expected to start. Please reload or check your deployment source.');
           }
-        });
+        }, 8000);
+
+        window.addEventListener('error', function(e) {
+          var target = e && e.target;
+          if (target && target.tagName === 'SCRIPT') {
+            showNotice('Application script failed to load. If hosted on GitHub Pages, set Settings → Pages → Source to "GitHub Actions" and re-run the deploy workflow.');
+          } else if (e && e.message) {
+            showNotice('Initialization notice: ' + e.message);
+          }
+        }, true);
       })();
     </script>
 
